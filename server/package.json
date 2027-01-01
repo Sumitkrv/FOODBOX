@@ -24,6 +24,7 @@
     "db:delivery": "node scripts/migrate-delivery.js",
     "delivery:check": "node scripts/check-delivery.js",
     "inventory:check": "node scripts/check-inventory.js",
+    "smtp:check": "node scripts/check-smtp.js",
     "seed": "node scripts/seed-catalog.js",
     "seed:inventory": "node scripts/seed-inventory.js",
     "seed:delivery": "node scripts/seed-delivery.js"

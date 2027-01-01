@@ -12,10 +12,11 @@ function smtpSender({ host, port, secure, user, password, from }, production) {
     port,
     secure,
     requireTLS: !secure && (production || Boolean(user)),
+    tls: { minVersion: "TLSv1.2", rejectUnauthorized: true },
     auth: user ? { user, pass: password } : undefined,
-    connectionTimeout: 5000,
-    greetingTimeout: 5000,
-    socketTimeout: 10_000,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     disableFileAccess: true,
     disableUrlAccess: true,
     maxRecipients: 1,
@@ -110,8 +111,10 @@ export function accountMailer(sendMail, { appOrigin, logger, retryDelays = [2000
     } catch (error) {
       const permanent = error.code === "EAUTH" || error.responseCode >= 500;
       const willRetry = !permanent && attempt < retryDelays.length;
-      logger[willRetry ? "warn" : "error"]({ purpose: kind, errorType: error.name, code: error.code, attempt: attempt + 1 },
-        willRetry ? "Account email will be retried" : "Account email delivery failed");
+      logger[willRetry ? "warn" : "error"]({
+        purpose: kind, errorType: error.name, code: error.code,
+        ...(error.responseCode && { responseCode: error.responseCode }), attempt: attempt + 1,
+      }, willRetry ? "Account email will be retried" : "Account email delivery failed");
       if (willRetry) setTimeout(deliver, retryDelays[attempt], kind, message, attempt + 1).unref();
     }
   }

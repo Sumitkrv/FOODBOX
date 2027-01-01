@@ -49,3 +49,28 @@ test("slow, cancelled, and unreachable requests are told apart", async (t) => {
   await new Promise((resolve) => { server.close(resolve); });
   await assert.rejects(api("/health"), { code: "CONNECTION_ERROR", status: 0 });
 });
+
+test("idempotent GET retries once on transient 502/503/504, while mutations never auto-retry", async (t) => {
+  let getCalls = 0;
+  let postCalls = 0;
+  await serve(t, (req, res) => {
+    if (req.url === "/api/v1/flaky") {
+      getCalls += 1;
+      if (getCalls === 1) return reply(res, 503, { success: false, error: { code: "UNAVAILABLE", message: "Waking up" } });
+      return reply(res, 200, { success: true, data: { recovered: true }, requestId: "2" });
+    }
+    if (req.url === "/api/v1/orders") {
+      postCalls += 1;
+      return reply(res, 503, { success: false, error: { code: "UNAVAILABLE", message: "Busy" } });
+    }
+    reply(res, 422, { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid" } });
+  });
+
+  assert.deepEqual(await api("/flaky", { retryDelayMs: 5 }), { recovered: true });
+  assert.equal(getCalls, 2);
+
+  await assert.rejects(api("/orders", { method: "POST", body: {}, retryDelayMs: 5 }), { status: 503 });
+  assert.equal(postCalls, 1, "Non-idempotent POST must never auto-retry.");
+
+  await assert.rejects(api("/bad", { retryDelayMs: 5 }), { status: 422 });
+});

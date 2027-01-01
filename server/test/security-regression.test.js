@@ -161,6 +161,14 @@ test("SEC-17-06: vercel.json and API responses enforce defense-in-depth HTTP sec
   assert.match(headers["content-security-policy"] ?? "", /object-src 'none'/);
   assert.match(headers["content-security-policy"] ?? "", /base-uri 'self'/);
 
+  // Verify same-origin /api/:path* proxy precedes SPA fallback and prevents caching.
+  const apiIndex = vercel.rewrites.findIndex((r) => r.source === "/api/:path*");
+  const spaIndex = vercel.rewrites.findIndex((r) => r.source === "/((?!api/).*)");
+  assert.ok(apiIndex >= 0 && spaIndex > apiIndex, "API proxy rewrite must precede SPA fallback");
+  assert.equal(vercel.rewrites[apiIndex].destination, "https://foodbox-api-34xq.onrender.com/api/:path*");
+  const apiHeaders = vercel.headers.find((entry) => entry.source === "/api/(.*)")?.headers ?? [];
+  assert.ok(apiHeaders.some((h) => h.key.toLowerCase() === "cache-control" && h.value === "no-store"));
+
   const prodRequest = await runApi(t, { config: { environment: "production" } });
   const res = await prodRequest("/api/v1/health/live");
   assert.equal(res.headers.get("x-powered-by"), null);

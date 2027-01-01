@@ -7,7 +7,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 FROM node:20-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=4000
+    PORT=4000 \
+    NODE_OPTIONS=--max-old-space-size=384
 
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

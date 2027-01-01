@@ -9,7 +9,8 @@ services:
     runtime: docker
     dockerfilePath: ./server/Dockerfile
     dockerContext: ./server
-    # Paid always-on plan is recommended for durable background jobs/reconciliation (not provisioned automatically).
+    # Current staging uses Render Free (512 MB RAM, sleeps when idle, no SSH/pre-deploy/one-off jobs).
+    # Upgrade to Starter (always-on) before commercial launch or durable scheduled jobs/billing.
     plan: starter
     region: singapore
     autoDeploy: false
@@ -23,8 +24,9 @@ services:
         value: "4000"
       - key: LOG_LEVEL
         value: info
+      # Use "1" for direct Render access, or "2" when proxied through Vercel (/api/:path* -> Render).
       - key: TRUST_PROXY_HOPS
-        value: "1"
+        value: "2"
       - key: DELIVERY_TIMEZONE
         value: Asia/Kolkata
       # Required secrets & environment-specific origins (set in Render Dashboard)
@@ -44,7 +46,7 @@ services:
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        value: "587"
+        value: "2525"
       - key: SMTP_SECURE
         value: "false"
       - key: SMTP_USER
