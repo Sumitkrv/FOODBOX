@@ -1,16 +1,17 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { mealKits } from "@/lib/data";
+import { productsPath, useCatalogue } from "@/lib/catalogue";
 import MealKitCard from "@/components/ui/MealKitCard";
 
 export default function FeaturedProducts() {
+  const { data } = useCatalogue(productsPath({ featured: true }, 4));
   return (
     <section className="py-20 bg-brand-cream dark:bg-deep-forest" id="products">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end mb-12">
           <div>
             <h2 className="font-serif text-3xl font-extrabold text-brand-green dark:text-white md:text-4xl mb-3">
-              Popular Meal Kits
+              Featured Meal Kits
             </h2>
             <p className="text-gray-650 dark:text-gray-400 font-medium">
               Chef-curated kits ready to cook in minutes.
@@ -24,7 +25,7 @@ export default function FeaturedProducts() {
           </Link>
         </div>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {mealKits.slice(0, 4).map((kit) => (
+          {data?.map((kit) => (
             <MealKitCard key={kit.id} kit={kit} />
           ))}
         </div>

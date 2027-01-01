@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import {
-  ChefHat, Truck, Clock, Star, ArrowRight,
+  ChefHat, Truck, Clock, ArrowRight,
   CheckCircle2, Leaf, MapPin, Package,
 } from 'lucide-react';
 
@@ -65,24 +65,22 @@ function ProductMockup() {
               15 min cook
             </div>
 
-            {/* Rating */}
-            <div className="absolute top-3 left-4 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold"
+            <div className="absolute top-3 left-4 px-2 py-1 rounded-full text-xs font-semibold"
               style={{ background: 'rgba(255,255,255,0.9)', color: '#D97706' }}>
-              <Star size={10} className="fill-current" />
-              4.9
+              Example
             </div>
           </div>
 
           {/* Card body */}
           <div className="p-4">
-            <p className="text-[10px] font-semibold tracking-wide uppercase text-gray-400 mb-0.5">Chef's Pick · Italian</p>
-            <h4 className="font-bold text-gray-900 text-sm leading-snug">Truffle Mushroom Risotto with Parmesan Crisp</h4>
+            <p className="text-[10px] font-semibold tracking-wide uppercase text-gray-400 mb-0.5">Paneer Kits</p>
+            <h4 className="font-bold text-gray-900 text-sm leading-snug">Palak Paneer Kit</h4>
             <div className="flex items-center justify-between mt-3">
               <div className="flex items-center gap-1.5">
                 <Leaf size={12} className="text-green-500" />
                 <span className="text-xs text-gray-400">Pre-portioned · 2 servings</span>
               </div>
-              <span className="text-sm font-bold text-gray-900">£9.99</span>
+              <span className="text-sm font-bold text-gray-900">₹498</span>
             </div>
           </div>
         </motion.div>
@@ -104,9 +102,9 @@ function ProductMockup() {
             <Truck size={18} style={{ color: '#6366F1' }} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-gray-900">On its way · Arriving 6:00 – 8:00 PM</p>
+            <p className="text-xs font-semibold text-gray-900">Example order status</p>
             <div className="mt-2 flex items-center gap-1">
-              {['Packed', 'In Transit', 'Near You'].map((label, i) => (
+              {['Preparing', 'Packed', 'Delivered'].map((label, i) => (
                 <div key={label} className="flex items-center gap-1">
                   <div
                     className="w-2 h-2 rounded-full"
@@ -117,7 +115,7 @@ function ProductMockup() {
               ))}
             </div>
             <div className="flex gap-3 mt-1.5">
-              {['Packed', 'In Transit', 'Near You'].map((label, i) => (
+              {['Preparing', 'Packed', 'Delivered'].map((label) => (
                 <span key={label} className="text-[9px] text-gray-400 font-medium">{label}</span>
               ))}
             </div>
@@ -142,7 +140,7 @@ function ProductMockup() {
             <ChefHat size={15} style={{ color: '#FF6B35' }} />
           </div>
           <div className="flex-1">
-            <p className="text-xs font-semibold text-white">Meal cooked · 14 minutes</p>
+            <p className="text-xs font-semibold text-white">Meal cooked</p>
             <p className="text-[10px] text-gray-400 mt-0.5">Step 4 of 4 complete</p>
           </div>
           <div className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold"
@@ -165,28 +163,28 @@ const steps = [
     num: '01',
     icon: ChefHat,
     title: 'Choose your kit',
-    desc: '40+ chef-designed recipes, filtered by diet, cuisine, or cook time.',
+    desc: 'Filter the menu by category, diet, spice level, or cook time.',
     accent: '#FF6B35',
   },
   {
     num: '02',
     icon: Package,
     title: 'We pack it fresh',
-    desc: 'Pre-portioned, farm-sourced ingredients sealed and chilled.',
+    desc: 'Ingredients are portioned for the serving size you choose.',
     accent: '#22C55E',
   },
   {
     num: '03',
     icon: Truck,
     title: 'Delivered to you',
-    desc: 'Eco-insulated box. 2-hour window. Live GPS tracking.',
+    desc: 'Pick an available slot for your PIN code and follow each order update.',
     accent: '#6366F1',
   },
   {
     num: '04',
     icon: ChefHat,
-    title: 'Cook in 15 minutes',
-    desc: 'Photo step-by-step guide. No prep, no measuring — just cook.',
+    title: 'Cook step by step',
+    desc: 'Follow the recipe on the kit page. The measuring is already done.',
     accent: '#D97706',
   },
 ];
@@ -220,7 +218,6 @@ function StepsPanel() {
       {/* Steps */}
       <div className="flex-1 space-y-0">
         {steps.map((step, i) => {
-          const Icon = step.icon;
           const isLast = i === steps.length - 1;
           return (
             <motion.div
@@ -292,7 +289,7 @@ function StepsPanel() {
           Get your first box
           <ArrowRight size={15} />
         </Link>
-        <span className="text-xs text-gray-400">40% off. Cancel anytime.</span>
+        <span className="text-xs text-gray-400">No subscription required.</span>
       </motion.div>
     </div>
   );

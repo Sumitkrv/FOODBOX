@@ -1,0 +1,89 @@
+# Local container environment for FOODBOX API, MongoDB rs0 replica set, and Mailpit SMTP capture.
+# NOT for production use. Copy safe local values or export AUTH_SECRET before running:
+#   $env:AUTH_SECRET = node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+#   docker compose up --build
+#
+# Resetting data is destructive and requires explicit confirmation:
+#   docker compose down -v   # DELETES local mongo volume
+
+name: foodbox-local
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "127.0.0.1:27019:27017"
+    volumes:
+      - foodbox_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    command:
+      - mongosh
+      - --host
+      - mongo:27017
+      - --eval
+      - |
+        try {
+          const status = rs.status();
+          if (status.ok === 1) print('Replica set already initiated.');
+        } catch (err) {
+          rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
+          print('Replica set rs0 initiated.');
+        }
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    command: ["node", "src/server.js"]
+    depends_on:
+      mongo-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 4000
+      LOG_LEVEL: info
+      MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+      MONGODB_DB_NAME: foodbox_local_compose
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a random 32+ byte base64url string}
+      APP_ORIGIN: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      AUTH_EMAIL_MODE: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: "false"
+      MAIL_FROM: no-reply@foodbox.local
+      DELIVERY_TIMEZONE: Asia/Kolkata
+      CHECKOUT_TAX_MODE: ${CHECKOUT_TAX_MODE:-}
+      ORDER_COD_ENABLED: ${ORDER_COD_ENABLED:-false}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health/ready').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  foodbox_mongo_data:

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Brain, Flame, Scissors, Calendar, Sparkles } from "lucide-react";
-import { spiceLabels } from "@/lib/data";
+import { spiceLabels } from "@/lib/catalogue";
 
 const features = [
   { icon: Brain, title: "AI Recipe Recommendations", desc: "Personalized suggestions based on your taste and diet goals." },

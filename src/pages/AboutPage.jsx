@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Sprout, ChefHat, RefreshCw, Award, Sparkles, ArrowRight, Target, ShieldCheck, Flame } from "lucide-react";
+import { Sprout, ChefHat, RefreshCw, Sparkles, ArrowRight, ListChecks } from "lucide-react";
 
 export default function AboutPage() {
   const containerVariants = {
@@ -58,7 +58,7 @@ export default function AboutPage() {
               </h1>
               
               <p className="text-lg text-gray-500 leading-relaxed mb-8 max-w-xl">
-                FOODBOX was founded in 2024 with a simple, powerful belief: that the warmth, health, and joy of a home-cooked meal shouldn’t be lost to the hectic pace of modern life. We simplify the prep so you can enjoy the magic of cooking.
+                FOODBOX starts from a simple belief: that the warmth, health, and joy of a home-cooked meal shouldn’t be lost to the hectic pace of modern life. We simplify the prep so you can enjoy the magic of cooking.
               </p>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -80,7 +80,7 @@ export default function AboutPage() {
                     e.currentTarget.style.boxShadow = '0 4px 16px rgba(255,107,53,0.25)';
                   }}
                 >
-                  Explore Weekly Menu
+                  Explore the Menu
                   <ArrowRight size={16} />
                 </Link>
                 <a
@@ -117,10 +117,10 @@ export default function AboutPage() {
               >
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="w-2 h-2 rounded-full bg-green-500" />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Our Status</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Our Focus</span>
                 </div>
-                <p className="text-xl font-black text-gray-900">100% Organic</p>
-                <p className="text-xs text-gray-500 mt-0.5">Farm-fresh guaranteed</p>
+                <p className="text-xl font-black text-gray-900">Home Cooking</p>
+                <p className="text-xs text-gray-500 mt-0.5">Portioned for your table</p>
               </motion.div>
             </motion.div>
           </div>
@@ -155,9 +155,9 @@ export default function AboutPage() {
               style={{ background: 'rgba(22,163,74,0.08)', border: '1px solid rgba(22,163,74,0.18)' }}>
               <Sprout className="h-6 w-6 animate-pulse" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-3">Farm-to-Table</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-3">Clear Ingredients</h3>
             <p className="text-gray-500 text-sm leading-relaxed max-w-xs">
-              We source directly from local, sustainable farms to ensure every single ingredient arrives at your door at its peak nutritional value.
+              Every kit page lists what goes into the dish and how much of it you receive for your serving size.
             </p>
           </motion.div>
 
@@ -170,9 +170,9 @@ export default function AboutPage() {
               style={{ background: 'rgba(255,107,53,0.08)', border: '1px solid rgba(255,107,53,0.18)' }}>
               <ChefHat className="h-6 w-6" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-3">Chef-Curated</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-3">Guided Recipes</h3>
             <p className="text-gray-500 text-sm leading-relaxed max-w-xs">
-              Our recipes are created by Michelin-experienced chefs who design complex restaurant-style dinners into clean, simple 15-minute tasks.
+              Recipes are broken into short steps, so you can cook familiar Indian dishes without planning ahead.
             </p>
           </motion.div>
 
@@ -185,15 +185,15 @@ export default function AboutPage() {
               style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.18)' }}>
               <RefreshCw className="h-6 w-6" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 mb-3">Sustainable Packaging</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-3">Portioned to Cook</h3>
             <p className="text-gray-500 text-sm leading-relaxed max-w-xs">
-              We lead the food delivery industry in compostable insulation materials and 100% recyclable shipping kits. Zero-waste cooking.
+              Ingredients are measured for the recipe, so you are not left with a full packet after using one spoon.
             </p>
           </motion.div>
         </motion.div>
       </section>
 
-      {/* ── Meet Our Chefs ── */}
+      {/* ── In the Kitchen ── */}
       <section className="bg-gray-950 py-24 text-white relative overflow-hidden">
         {/* Glow ambient background element */}
         <div
@@ -215,15 +215,15 @@ export default function AboutPage() {
                 <img
                   className="rounded-3xl w-full h-[320px] md:h-[380px] object-cover border border-white/10 shadow-xl"
                   src="https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=500&q=80"
-                  alt="Michelin Star Chef"
+                  alt="A cook preparing food in a kitchen"
                   loading="lazy"
                 />
               </div>
               <div>
                 <img
                   className="rounded-3xl w-full h-[320px] md:h-[380px] object-cover border border-white/10 shadow-xl"
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=500&q=80"
-                  alt="Executive Culinary Chef"
+                  src="/paneer-butter-masala.jpg"
+                  alt="A serving of paneer butter masala"
                   loading="lazy"
                 />
               </div>
@@ -240,21 +240,21 @@ export default function AboutPage() {
                 className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold tracking-[0.1em] uppercase mb-5"
                 style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#FF8C5A' }}
               >
-                Culinary Leadership
+                In the Kitchen
               </span>
-              <h2 className="text-3xl md:text-5xl font-extrabold mb-6 tracking-tight leading-tight">Meet Our Chefs</h2>
+              <h2 className="text-3xl md:text-5xl font-extrabold mb-6 tracking-tight leading-tight">Cook It Yourself</h2>
               <p className="text-gray-400 text-base md:text-lg mb-8 leading-relaxed">
-                Our culinary team is led by veterans of the world's most prestigious commercial kitchens. They bring a lifetime of experience in flavor profiles, seasonal sourcing, and precise technique to every meal kit we deliver.
+                We do the measuring and write down the method. You bring the pan. Choose how many servings you need and follow the recipe at your own pace.
               </p>
               
               <div className="space-y-5">
                 <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04]">
                   <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center shrink-0 text-orange-400">
-                    <Award size={20} />
+                    <ListChecks size={20} />
                   </div>
                   <div>
-                    <h4 className="font-bold text-white text-base">Global Expertise</h4>
-                    <p className="text-gray-400 text-xs md:text-sm mt-0.5">Techniques refined across the finest culinary institutions.</p>
+                    <h4 className="font-bold text-white text-base">Step by Step</h4>
+                    <p className="text-gray-400 text-xs md:text-sm mt-0.5">Each kit shows its cooking time, spice level, and method before you buy.</p>
                   </div>
                 </div>
 
@@ -263,8 +263,8 @@ export default function AboutPage() {
                     <Sparkles size={20} />
                   </div>
                   <div>
-                    <h4 className="font-bold text-white text-base">Modern Flavours</h4>
-                    <p className="text-gray-400 text-xs md:text-sm mt-0.5">Redefining classic heritage meals with wholesome, clean ingredients.</p>
+                    <h4 className="font-bold text-white text-base">Familiar Flavours</h4>
+                    <p className="text-gray-400 text-xs md:text-sm mt-0.5">Palak paneer, dal tadka, and other everyday Indian dishes.</p>
                   </div>
                 </div>
               </div>
@@ -273,7 +273,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ── Impact Section ── */}
+      {/* ── Ordering Section ── */}
       <section className="py-24 overflow-hidden">
         <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
@@ -285,27 +285,27 @@ export default function AboutPage() {
               transition={{ duration: 0.6 }}
             >
               <span className="text-xs font-bold uppercase tracking-widest text-cta mb-4 block">
-                Local Ecosystems
+                Ordering
               </span>
               <h2 className="text-3xl md:text-[2.5rem] leading-tight font-extrabold text-gray-900 mb-6 tracking-tight">
-                Supporting Organic Farms
+                Order When It Suits You
               </h2>
               <p className="text-gray-500 text-base md:text-lg mb-8 leading-relaxed">
-                We partner with over 40 family-owned farms. These partnerships are the heartbeat of FOODBOX, allowing us to support sustainable land management while delivering unrivaled freshness.
+                There is no subscription to manage. Add the kits you want, enter your address, and choose from the delivery slots open for your PIN code.
               </p>
               
               {/* Counter badges grid */}
               <div className="grid grid-cols-2 gap-6 border-t border-gray-100 pt-8">
                 <div>
-                  <div className="text-4xl font-extrabold text-cta tracking-tight mb-1">40+</div>
+                  <div className="text-4xl font-extrabold text-cta tracking-tight mb-1">COD</div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 leading-tight">
-                    Active Farm Partnerships
+                    Pay when it arrives
                   </div>
                 </div>
                 <div>
-                  <div className="text-4xl font-extrabold text-cta tracking-tight mb-1">12M</div>
+                  <div className="text-4xl font-extrabold text-cta tracking-tight mb-1">PIN</div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 leading-tight">
-                    Lbs Carbon Offset
+                    Slots shown for your area
                   </div>
                 </div>
               </div>
@@ -323,19 +323,9 @@ export default function AboutPage() {
               <img
                 className="rounded-3xl shadow-xl w-full h-[400px] md:h-[450px] object-cover border border-gray-200/80"
                 src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=800&q=80"
-                alt="Sustainable organic farm Crop Grid"
+                alt="Rows of crops growing in a field"
                 loading="lazy"
               />
-              
-              {/* Absolute testimonial bubble */}
-              <div className="absolute bottom-6 left-6 bg-white/95 backdrop-blur-sm p-5 rounded-2xl border border-gray-200/80 shadow-lg max-w-[240px]">
-                <p className="text-xs font-semibold text-gray-800 italic leading-relaxed">
-                  "Quality begins in the health of the soil. Our farms deliver just that."
-                </p>
-                <p className="text-[10px] font-bold text-gray-400 mt-2.5 uppercase tracking-wide">
-                  — Marcus Thorne, Head Forager
-                </p>
-              </div>
             </motion.div>
           </div>
         </div>
@@ -360,7 +350,7 @@ export default function AboutPage() {
           <div className="relative z-10 max-w-2xl mx-auto">
             <h2 className="text-3xl md:text-5xl font-extrabold text-white mb-4 tracking-tight leading-tight">Taste the Tradition</h2>
             <p className="text-gray-400 text-base md:text-lg mb-8 leading-relaxed">
-              Join thousands of busy families rediscovering the joy of cooking wholesome, premium dinners at home.
+              Browse the menu and pick a dish to cook this week.
             </p>
             <Link
               to="/meal-kits"

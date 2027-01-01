@@ -1,0 +1,52 @@
+{
+  "name": "foodbox-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "start:production": "node src/server.js --production",
+    "test": "node --test",
+    "test:integration": "node --test test/mongo.integration.test.js test/lifecycle.integration.test.js test/auth.integration.test.js test/authorization.integration.test.js test/google.integration.test.js test/catalogue-search.integration.test.js test/catalogue-admin.integration.test.js test/catalogue-migration.integration.test.js test/inventory.integration.test.js test/inventory-topology.integration.test.js test/commerce.integration.test.js test/orders.integration.test.js test/cart.integration.test.js test/coupons.integration.test.js test/delivery.integration.test.js test/checkout.integration.test.js test/checkout-races.integration.test.js test/payments.integration.test.js test/contract.integration.test.js",
+    "measure:catalogue": "node test-support/measure-catalogue.js",
+    "admin:bootstrap": "node scripts/create-staff.js --role ADMIN",
+    "agent:create": "node scripts/create-staff.js --role DELIVERY_AGENT",
+    "db:init-local": "node scripts/init-local-replica-set.js",
+    "db:indexes": "node scripts/create-indexes.js",
+    "db:catalog": "node scripts/migrate-catalog.js",
+    "media:clean": "node scripts/clean-media.js",
+    "db:accounts": "node scripts/migrate-accounts.js",
+    "db:inventory": "node scripts/migrate-inventory.js",
+    "db:delivery": "node scripts/migrate-delivery.js",
+    "delivery:check": "node scripts/check-delivery.js",
+    "inventory:check": "node scripts/check-inventory.js",
+    "smtp:check": "node scripts/check-smtp.js",
+    "seed": "node scripts/seed-catalog.js",
+    "seed:inventory": "node scripts/seed-inventory.js",
+    "seed:delivery": "node scripts/seed-delivery.js"
+  },
+  "dependencies": {
+    "@expo-google-fonts/noto-sans": "^0.4.2",
+    "@node-rs/argon2": "^2.2.2",
+    "bcryptjs": "^3.0.2",
+    "cloudinary": "^2.8.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jose": "^6.0.0",
+    "mongoose": "^9.0.0",
+    "nodemailer": "^11.4.1",
+    "openid-client": "^6.9.1",
+    "pdfkit": "^0.21.0",
+    "pino": "^10.1.0",
+    "sharp": "^0.35.6",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.1.0"
+  }
+}

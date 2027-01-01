@@ -1,13 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Menu, X, ShoppingBag, ArrowRight } from 'lucide-react';
+import { fetchUnreadCount } from '../../lib/engagement-api';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/auth-context';
+import PinButton from '../delivery/PinButton';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 /* ─── Nav links ─────────────────────────────────────────── */
 const navLinks = [
+  { label: 'Weekly Menu', href: '/weekly-menu' },
+  { label: 'Build a Box', href: '/build-your-box' },
   { label: 'Meal Kits', href: '/meal-kits' },
-  { label: 'How It Works', href: '/#how-it-works' },
+  { label: 'Help', href: '/help' },
   { label: 'About', href: '/about' },
 ];
 
@@ -31,12 +36,13 @@ function ActiveIndicator() {
 }
 
 export default function Navbar() {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openFor, setOpenFor] = useState(null);
   const [scrolled, setScrolled] = useState(false);
   const [cartPulse, setCartPulse] = useState(false);
   const prevCount = useRef(0);
   const { itemCount, setIsOpen } = useCart();
   const location = useLocation();
+  const mobileOpen = openFor === location.key;
   const reduce = useReducedMotion();
 
   /* Scroll detection */
@@ -46,9 +52,6 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  /* Close mobile menu on route change */
-  useEffect(() => setMobileOpen(false), [location]);
 
   /* Pulse cart badge when item is added */
   useEffect(() => {
@@ -67,7 +70,7 @@ export default function Navbar() {
       if (location.pathname === '/') {
         e.preventDefault();
         document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-        setMobileOpen(false);
+        setOpenFor(null);
       }
     }
   };
@@ -93,7 +96,7 @@ export default function Navbar() {
       style={{ ...scrolledStyles, transition: 'background 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease' }}
       className="fixed top-0 left-0 right-0 z-50"
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
+      <div data-at-top={!scrolled} className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[62px] lg:h-[68px]">
 
           {/* ── Logo ── */}
@@ -101,7 +104,7 @@ export default function Navbar() {
             <motion.span
               whileHover={reduce ? {} : { scale: 1.03 }}
               transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-              className="flex items-center text-xl lg:text-[1.35rem] font-extrabold tracking-tight text-gray-900 select-none"
+              className="flex items-center text-xl lg:text-[1.35rem] font-extrabold tracking-tight text-gray-900 on-dark:text-white select-none"
             >
               FOOD
               <span
@@ -134,8 +137,7 @@ export default function Navbar() {
                   />
 
                   <span
-                    className="relative text-[14.5px] font-semibold tracking-[-0.01em] transition-colors duration-200"
-                    style={{ color: active ? '#111827' : '#6B7280' }}
+                    className={`relative text-[14.5px] font-semibold tracking-[-0.01em] transition-colors duration-200 ${active ? 'text-[#111827] on-dark:text-white' : 'text-[#6B7280] on-dark:text-gray-300'}`}
                   >
                     {link.label}
                   </span>
@@ -150,16 +152,18 @@ export default function Navbar() {
           {/* ── Right: cart + CTA + hamburger ── */}
           <div className="flex items-center gap-2 lg:gap-3">
 
+            <PinButton />
+            <div className="hidden lg:block"><AccountLinks /></div>
             {/* Cart button */}
             <motion.button
               onClick={() => setIsOpen(true)}
               whileHover={reduce ? {} : { scale: 1.07 }}
               whileTap={reduce ? {} : { scale: 0.93 }}
               transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-              className="relative p-2.5 rounded-xl transition-colors duration-200 hover:bg-gray-100/80"
+              className="relative p-2.5 rounded-xl transition-colors duration-200 hover:bg-gray-100/80 on-dark:hover:bg-white/10"
               aria-label="Open cart"
             >
-              <ShoppingBag className="w-[19px] h-[19px] text-gray-700" />
+              <ShoppingBag className="w-[19px] h-[19px] text-gray-700 on-dark:text-white" />
 
               <AnimatePresence>
                 {itemCount > 0 && (
@@ -211,9 +215,9 @@ export default function Navbar() {
 
             {/* Hamburger (mobile) */}
             <motion.button
-              onClick={() => setMobileOpen((v) => !v)}
+              onClick={() => setOpenFor(mobileOpen ? null : location.key)}
               whileTap={reduce ? {} : { scale: 0.9 }}
-              className="lg:hidden relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-gray-100/80 transition-colors duration-200"
+              className="lg:hidden relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-gray-100/80 on-dark:hover:bg-white/10 transition-colors duration-200"
               aria-label="Toggle menu"
               aria-expanded={mobileOpen}
             >
@@ -226,7 +230,7 @@ export default function Navbar() {
                     exit={{ rotate: 90, opacity: 0 }}
                     transition={{ duration: 0.18 }}
                   >
-                    <X className="w-5 h-5 text-gray-700" />
+                    <X className="w-5 h-5 text-gray-700 on-dark:text-white" />
                   </motion.span>
                 ) : (
                   <motion.span
@@ -236,7 +240,7 @@ export default function Navbar() {
                     exit={{ rotate: -90, opacity: 0 }}
                     transition={{ duration: 0.18 }}
                   >
-                    <Menu className="w-5 h-5 text-gray-700" />
+                    <Menu className="w-5 h-5 text-gray-700 on-dark:text-white" />
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -293,6 +297,7 @@ export default function Navbar() {
                   </motion.div>
                 );
               })}
+              <div className="px-4 py-2"><AccountLinks /></div>
 
               {/* Mobile CTA */}
               <motion.div
@@ -318,5 +323,56 @@ export default function Navbar() {
         )}
       </AnimatePresence>
     </motion.nav>
+  );
+}
+
+function AccountLinks() {
+  const { user, status, logout } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [unread, setUnread] = useState(0);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const controller = new AbortController();
+    fetchUnreadCount(controller.signal).then(
+      (res) => { if (!controller.signal.aborted) setUnread(res?.unread ?? 0); },
+      () => {},
+    );
+    return () => controller.abort();
+  }, [user]);
+
+  async function signOut() {
+    setPending(true);
+    setError("");
+    try {
+      const result = await logout();
+      navigate("/login", { replace: true, state: { notice: result.message } });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (status === "loading") return null;
+  if (!user) return <Link to="/login" className="text-sm font-semibold text-gray-800 on-dark:text-white hover:text-brand-orange">Sign in</Link>;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {user.role === "CUSTOMER" && (
+        <Link to="/account/notifications" aria-label={`Notifications${unread > 0 ? ` (${unread} unread)` : ""}`} className="relative inline-flex items-center text-gray-800 on-dark:text-white hover:text-brand-orange">
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          {unread > 0 && <span className="ml-1 rounded-full bg-brand-orange px-1.5 text-[10px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
+        </Link>
+      )}
+      <Link to="/account" className="font-semibold text-gray-800 on-dark:text-white hover:text-brand-orange">Account</Link>
+      {user.role === "ADMIN" && <Link to="/admin" className="font-semibold text-gray-800 on-dark:text-white hover:text-brand-orange">Admin</Link>}
+      {user.role === "DELIVERY_AGENT" && <Link to="/delivery" className="font-semibold text-gray-800 on-dark:text-white hover:text-brand-orange">Delivery</Link>}
+      <button type="button" onClick={signOut} disabled={pending} className="font-semibold text-gray-800 on-dark:text-white hover:text-brand-orange">
+        {pending ? "Signing out…" : "Sign out"}
+      </button>
+      {error && <p role="alert" className="max-w-48 text-xs text-red-700 on-dark:text-red-300">{error}</p>}
+    </div>
   );
 }

@@ -1,0 +1,26 @@
+User-agent: *
+Allow: /
+Allow: /meal-kits
+Allow: /weekly-menu
+Allow: /build-your-box
+Allow: /help
+Allow: /about
+Allow: /contact
+Allow: /terms
+Allow: /privacy
+Disallow: /admin
+Disallow: /account
+Disallow: /dashboard
+Disallow: /delivery
+Disallow: /delivery-agent
+Disallow: /checkout
+Disallow: /cart
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /resend-verification
+Disallow: /track
+
+Sitemap: https://foodbox-two.vercel.app/sitemap.xml

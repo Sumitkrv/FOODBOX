@@ -1,181 +1,121 @@
-import { Link } from "react-router-dom";
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Package, MapPin, Heart, Wallet, RefreshCw, ChevronRight } from "lucide-react";
-import { mealKits } from "@/lib/data";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { CalendarDays, ChevronRight, Heart, Lock, MapPin, Package } from "lucide-react";
 import PageHero from "@/components/ui/PageHero";
+import { useAuth } from "@/context/auth-context";
+import { privateGet } from "@/lib/auth-client";
+import { priceText } from "@/lib/catalogue";
+import { dayText } from "@/lib/delivery-labels";
+import { billingModes, frequencies, subscriptionLabel, subscriptionStatuses, subscriptionTone } from "@/lib/subscription-labels";
+import AddressBook from "@/components/account/AddressBook";
+import WishlistPanel from "@/components/account/WishlistPanel";
+import OrderHistory from "@/components/account/OrderHistory";
 
 const tabs = [
-  { id: "orders", label: "Order History", icon: Package },
-  { id: "addresses", label: "Saved Addresses", icon: MapPin },
-  { id: "favorites", label: "Favorite Meals", icon: Heart },
-  { id: "wallet", label: "Wallet & Credits", icon: Wallet },
+  { id: "orders", label: "Order History", icon: Package, empty: "Your orders will appear here." },
+  { id: "addresses", label: "Saved Addresses", icon: MapPin, empty: "You have no saved addresses yet." },
+  { id: "wishlist", label: "Favourite Meals", icon: Heart },
+  { id: "subscriptions", label: "Subscriptions", icon: CalendarDays, empty: "You have no meal-kit subscriptions yet." },
 ];
 
-const mockOrders = [
-  { id: "FBX-28471", date: "May 18, 2026", total: 527, status: "Delivered" },
-  { id: "FBX-28102", date: "May 12, 2026", total: 312, status: "Delivered" },
-  { id: "FBX-27988", date: "May 5, 2026", total: 891, status: "Delivered" },
-];
-
-export default function DashboardPage() {
-  const [active, setActive] = useState("orders");
+function SubscriptionsSummary() {
+  const [result, setResult] = useState({ pending: true });
+  useEffect(() => {
+    const controller = new AbortController();
+    privateGet("/subscriptions", { signal: controller.signal }).then(
+      (items) => { if (!controller.signal.aborted) setResult({ items }); },
+      (error) => { if (!controller.signal.aborted) setResult({ error: error.message }); },
+    );
+    return () => controller.abort();
+  }, []);
 
   return (
-    <div className="min-h-screen bg-brand-cream dark:bg-gray-950 pb-20">
-      <PageHero
-        title="My Dashboard"
-        subtitle="Manage your active orders, saved addresses and wallet."
-        breadcrumbs={[{ label: "Dashboard" }]}
-      />
+    <motion.section
+      initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}
+      className="card-base overflow-hidden border border-gray-100 shadow-sm dark:border-gray-800"
+      aria-labelledby="account-section"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+        <h3 id="account-section" className="text-lg font-extrabold">Subscriptions</h3>
+        <Link to="/account/subscriptions" className="text-sm font-semibold text-brand-orange hover:underline">Manage subscriptions →</Link>
+      </div>
+      {result.pending && <p className="px-6 py-5 text-sm" role="status">Loading subscriptions…</p>}
+      {result.error && <p className="px-6 py-5 text-sm text-red-700 dark:text-red-300" role="alert">{result.error}</p>}
+      {result.items?.length === 0 && (
+        <div className="space-y-3 px-6 py-6 text-sm text-gray-600 dark:text-gray-300">
+          <p>You have no meal-kit subscriptions yet.</p>
+          <Link to="/build-your-box" className="btn-primary inline-flex px-5 py-2 text-sm">Build your box</Link>
+        </div>
+      )}
+      {result.items?.length > 0 && (
+        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          {result.items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+              <div>
+                <p className="font-bold">{item.planName} · {item.mealsPerBox} meals</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {subscriptionLabel(frequencies, item.frequency)} · {subscriptionLabel(billingModes, item.billingMode)}
+                  {item.nextDelivery && ` · Next: ${dayText(item.nextDelivery.date)}`}
+                </p>
+              </div>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${subscriptionTone(item.status)}`}>{subscriptionLabel(subscriptionStatuses, item.status)}</span>
+              <p className="font-extrabold text-brand-green dark:text-emerald-400">{priceText(item.amounts.totalMinor)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </motion.section>
+  );
+}
 
+export default function DashboardPage() {
+  const { user } = useAuth();
+  return <DashboardContent key={user.id} user={user} />;
+}
+
+function DashboardContent({ user }) {
+  // The tab is in the address, so other pages can link to it and "Back" works.
+  const [params, setParams] = useSearchParams();
+  const active = tabs.find(({ id }) => id === params.get("tab")) ?? tabs[0];
+
+  return (
+    <div className="min-h-screen bg-brand-cream pb-20 dark:bg-gray-950 dark:text-gray-100">
+      <PageHero title="My Dashboard" subtitle="Manage your orders, addresses, favourite meals and subscriptions." breadcrumbs={[{ label: "Dashboard" }]} />
       <div className="mx-auto max-w-7xl px-4 py-12 lg:px-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Welcome Back, Amit!</h2>
-            <p className="text-gray-500 text-sm mt-1">Here is a quick look at your food status and history.</p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            {user.imageUrl && <img src={user.imageUrl} alt="" referrerPolicy="no-referrer" className="h-14 w-14 rounded-full object-cover" />}
+            <div className="min-w-0">
+              <h2 className="text-2xl font-extrabold">Welcome back, {user.name}!</h2>
+              <p className="mt-1 break-all text-sm text-gray-600 dark:text-gray-300">{user.email}</p>
+            </div>
           </div>
-          <Link to="/meal-kits" className="btn-secondary self-start text-sm py-2 px-5 font-semibold">
-            <RefreshCw className="h-4 w-4" /> Reorder Favorites
+          <Link to="/dashboard/security" className="btn-secondary px-5 py-2 text-sm font-semibold">
+            <Lock className="h-4 w-4" /> Account security
           </Link>
         </div>
-
-        <div className="mt-10 grid gap-8 lg:grid-cols-4 items-start">
-          {/* Sidebar Nav Overhaul */}
-          <aside className="lg:col-span-1">
-            <nav className="card-base divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden border border-gray-100 dark:border-gray-800 shadow-sm">
-              {tabs.map((t) => {
-                const isActive = active === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setActive(t.id)}
-                    className={`flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold transition-all relative ${
-                      isActive
-                        ? "bg-gradient-to-r from-brand-green/10 to-transparent text-brand-green dark:text-emerald-400"
-                        : "text-gray-600 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800"
-                    }`}
-                  >
-                    {isActive && (
-                      <span className="absolute left-0 top-0 bottom-0 w-1 bg-brand-green dark:bg-emerald-400" />
-                    )}
-                    <t.icon className={`h-5 w-5 ${isActive ? "text-brand-green dark:text-emerald-400" : "text-gray-400"}`} />
-                    <span>{t.label}</span>
-                    <ChevronRight className={`ml-auto h-4 w-4 transition-transform duration-200 ${isActive ? "translate-x-1 opacity-100" : "opacity-30"}`} />
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          {/* Tab Content with Framer Motion transitions */}
+        <div className="mt-10 grid items-start gap-8 lg:grid-cols-4">
+          <nav className="card-base divide-y divide-gray-100 overflow-hidden border border-gray-100 dark:divide-gray-800 dark:border-gray-800" aria-label="Account sections">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id} type="button" onClick={() => setParams(tab === tabs[0] ? {} : { tab: tab.id })} aria-pressed={active.id === tab.id}
+                className={`flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold ${active.id === tab.id ? "bg-brand-green/10 dark:bg-emerald-500/15" : "hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+              >
+                <tab.icon className="h-5 w-5" aria-hidden="true" />
+                {tab.label}
+                <ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
           <div className="lg:col-span-3">
             <AnimatePresence mode="wait">
-              {active === "orders" && (
-                <motion.div
-                  key="orders-tab"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="card-base overflow-hidden border border-gray-100 dark:border-gray-800 shadow-sm"
-                >
-                  <div className="border-b border-gray-100 px-6 py-4 dark:border-gray-800">
-                    <h3 className="font-extrabold text-gray-900 dark:text-white text-lg">Order History</h3>
-                  </div>
-                  <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                    {mockOrders.map((o) => (
-                      <li key={o.id} className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 hover:bg-gray-50/50 dark:hover:bg-gray-900/30 transition">
-                        <div>
-                          <p className="font-bold text-gray-900 dark:text-white">{o.id}</p>
-                          <p className="text-xs text-gray-400 mt-0.5">{o.date}</p>
-                        </div>
-                        <span className="rounded-full bg-brand-green/10 px-3 py-1 text-xs font-bold text-brand-green">
-                          {o.status}
-                        </span>
-                        <p className="font-extrabold text-brand-green">₹{o.total}</p>
-                        <Link to="/track" className="text-sm font-bold text-brand-orange dark:text-brand-orange-light hover:underline">
-                          Track / Reorder
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </motion.div>
-              )}
-
-              {active === "addresses" && (
-                <motion.div
-                  key="addresses-tab"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="card-base p-6 border border-gray-100 dark:border-gray-800 shadow-sm"
-                >
-                  <h3 className="font-extrabold text-gray-900 dark:text-white text-lg border-b border-gray-100 dark:border-gray-800 pb-3">Saved Addresses</h3>
-                  <div className="mt-6 space-y-3">
-                    <div className="rounded-2xl border-2 border-brand-green bg-brand-green/5 p-5 dark:border-brand-green-light/40 relative">
-                      <p className="font-extrabold text-gray-900 dark:text-white">Home Address</p>
-                      <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-450 leading-relaxed">
-                        42 Lotus Apartments, Andheri West, Mumbai 400058
-                      </p>
-                      <span className="mt-3 inline-block rounded-full bg-brand-green/10 text-brand-green text-[10px] font-bold px-2.5 py-0.5">
-                        Default Delivery Address
-                      </span>
-                    </div>
-                    <button type="button" className="w-full rounded-2xl border border-dashed border-gray-300 py-5 text-sm font-semibold text-gray-500 hover:text-brand-green hover:border-brand-green transition duration-150 dark:border-gray-700 dark:hover:border-brand-green-light">
-                      + Add new address
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-
-              {active === "favorites" && (
-                <motion.div
-                  key="favorites-tab"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="grid gap-4 sm:grid-cols-2"
-                >
-                  {mealKits.slice(0, 4).map((kit) => (
-                    <Link
-                      key={kit.id}
-                      to={`/product/${kit.id}`}
-                      className="card-base flex gap-4 p-4 border border-gray-100 dark:border-gray-800 hover:shadow-card-hover hover:-translate-y-0.5 duration-200"
-                    >
-                      <img src={kit.image} alt="" className="h-[72px] w-[72px] rounded-xl object-cover ring-2 ring-gray-50 dark:ring-gray-800" width={72} height={72} />
-                      <div className="flex flex-col justify-center">
-                        <p className="font-extrabold text-gray-800 dark:text-gray-200 text-sm leading-tight">{kit.name}</p>
-                        <p className="font-bold text-brand-green mt-1 text-sm">₹{kit.price}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </motion.div>
-              )}
-
-              {active === "wallet" && (
-                <motion.div
-                  key="wallet-tab"
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.25 }}
-                  className="card-base overflow-hidden bg-gradient-to-br from-brand-green to-brand-green-dark p-8 text-white relative shadow-lg shadow-brand-green/10"
-                >
-                  <div className="absolute -inset-10 bg-brand-orange/15 rounded-full blur-3xl opacity-30 -z-10" />
-                  <p className="text-white/80 text-sm font-semibold uppercase tracking-wider">Available Wallet Balance</p>
-                  <p className="mt-3 text-5xl font-extrabold">₹450</p>
-                  <p className="mt-4 text-xs text-white/70 font-medium">Includes ₹125 cashback reward from last order</p>
-                  <button type="button" className="mt-8 rounded-full bg-white px-7 py-3 text-sm font-bold text-brand-green hover:bg-brand-cream hover:scale-103 transition shadow-md shadow-black/10">
-                    Add Money
-                  </button>
-                </motion.div>
-              )}
-
-
+              <motion.div key={active.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                {active.id === "orders" && <OrderHistory />}
+                {active.id === "addresses" && <AddressBook />}
+                {active.id === "wishlist" && <WishlistPanel />}
+                {active.id === "subscriptions" && <SubscriptionsSummary />}
+              </motion.div>
             </AnimatePresence>
           </div>
         </div>
