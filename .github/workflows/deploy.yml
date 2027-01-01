@@ -1,0 +1,111 @@
+# Controlled Deployment & Promotion Workflow for FOODBOX (Phase 18).
+# Manual dispatch only. Configure protected GitHub Environments ("staging" and "production")
+# with required reviewers and host deploy hooks before running.
+# Do NOT enable auto-deploy on hosting dashboards simultaneously with this workflow.
+
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deployment target (staging or production)"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      confirm_production:
+        description: "Type DEPLOY_PRODUCTION to authorize production promotion"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Deploy Staging & Smoke Check
+    if: inputs.target == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 15
+    steps:
+      - name: Validate staging secrets are configured
+        env:
+          HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+          HEALTH_URL: ${{ vars.STAGING_API_HEALTH_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ] || [ -z "$HEALTH_URL" ]; then
+            echo "Configure secret RENDER_STAGING_DEPLOY_HOOK_URL and variable STAGING_API_HEALTH_URL in the staging GitHub Environment." >&2
+            exit 1
+          fi
+
+      - name: Trigger staging API deploy hook
+        env:
+          HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+        run: curl --fail --silent --show-error -X POST "$HOOK_URL"
+
+      - name: Smoke-check staging readiness endpoint
+        env:
+          HEALTH_URL: ${{ vars.STAGING_API_HEALTH_URL }}
+        run: |
+          for i in $(seq 1 24); do
+            if curl --fail --silent "$HEALTH_URL" | grep -q '"status":"ready"'; then
+              echo "Staging API readiness confirmed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Staging API did not report ready within timeout." >&2
+          exit 1
+
+  deploy-production:
+    name: Promote Production & Smoke Check
+    if: inputs.target == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - name: Enforce explicit owner confirmation phrase
+        env:
+          CONFIRM: ${{ inputs.confirm_production }}
+        run: |
+          if [ "$CONFIRM" != "DEPLOY_PRODUCTION" ]; then
+            echo "Production promotion refused: confirm_production must equal DEPLOY_PRODUCTION." >&2
+            exit 1
+          fi
+
+      - name: Validate production secrets are configured
+        env:
+          HOOK_URL: ${{ secrets.RENDER_PROD_DEPLOY_HOOK_URL }}
+          HEALTH_URL: ${{ vars.PROD_API_HEALTH_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ] || [ -z "$HEALTH_URL" ]; then
+            echo "Configure secret RENDER_PROD_DEPLOY_HOOK_URL and variable PROD_API_HEALTH_URL in the production GitHub Environment." >&2
+            exit 1
+          fi
+
+      - name: Trigger production API deploy hook
+        env:
+          HOOK_URL: ${{ secrets.RENDER_PROD_DEPLOY_HOOK_URL }}
+        run: curl --fail --silent --show-error -X POST "$HOOK_URL"
+
+      - name: Smoke-check production readiness endpoint
+        env:
+          HEALTH_URL: ${{ vars.PROD_API_HEALTH_URL }}
+        run: |
+          for i in $(seq 1 24); do
+            if curl --fail --silent "$HEALTH_URL" | grep -q '"status":"ready"'; then
+              echo "Production API readiness confirmed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Production API did not report ready within timeout." >&2
+          exit 1

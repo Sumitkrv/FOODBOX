@@ -42,8 +42,6 @@ export const mealKits = [
       "Pour spinach puree, simmer 5 min.",
       "Add paneer, cream, cook 3 min. Serve hot.",
     ],
-    rating: 4.8,
-    reviews: 234,
   },
   {
     id: "dal-tadka",
@@ -70,8 +68,6 @@ export const mealKits = [
       { label: "Fat", value: "6g" },
     ],
     instructions: ["Pressure cook dal for 2 whistles.", "Prepare tadka with ghee and spices.", "Mix tadka into dal, simmer 5 min."],
-    rating: 4.6,
-    reviews: 189,
   },
   {
     id: "paneer-butter-masala",
@@ -99,8 +95,6 @@ export const mealKits = [
       { label: "Fat", value: "22g" },
     ],
     instructions: ["Sauté tomato puree with butter.", "Add cashew paste and spices.", "Add paneer and cream, simmer 8 min."],
-    rating: 4.9,
-    reviews: 412,
   },
   {
     id: "mix-veg-curry",
@@ -129,8 +123,6 @@ export const mealKits = [
       { label: "Fat", value: "8g" },
     ],
     instructions: ["Sauté vegetables with onion-tomato base.", "Add curry masala and ½ cup water.", "Cover and cook 12 min."],
-    rating: 4.5,
-    reviews: 156,
   },
   {
     id: "jeera-rice",
@@ -155,8 +147,6 @@ export const mealKits = [
       { label: "Fat", value: "4g" },
     ],
     instructions: ["Boil rice with bay leaf.", "Prepare jeera tadka, mix gently."],
-    rating: 4.7,
-    reviews: 98,
   },
   {
     id: "roti-pack",
@@ -179,8 +169,6 @@ export const mealKits = [
       { label: "Fat", value: "2g" },
     ],
     instructions: ["Heat on tawa 30 sec each side or microwave 30 sec."],
-    rating: 4.4,
-    reviews: 267,
   },
   {
     id: "family-feast",
@@ -206,8 +194,6 @@ export const mealKits = [
       { label: "Fat", value: "28g" },
     ],
     instructions: ["Follow individual kit instructions.", "Serve together for a complete meal."],
-    rating: 4.8,
-    reviews: 89,
   },
   {
     id: "gym-bowl",
@@ -233,8 +219,6 @@ export const mealKits = [
       { label: "Fat", value: "10g" },
     ],
     instructions: ["Cook quinoa as per pack.", "Grill paneer and veggies 6 min.", "Toss with dressing."],
-    rating: 4.7,
-    reviews: 134,
   },
   {
     id: "quick-stir-fry",
@@ -261,35 +245,11 @@ export const mealKits = [
       { label: "Fat", value: "8g" },
     ],
     instructions: ["Heat wok with oil.", "Stir-fry vegetables 6 min.", "Add sauce, toss 2 min. Serve."],
-    rating: 4.6,
-    reviews: 201,
   },
 ];
-
-
 
 export const addOns = [
   { id: "extra-roti", name: "Extra Roti (4 pcs)", price: 39 },
   { id: "jeera-rice", name: "Jeera Rice", price: 89 },
   { id: "extra-paneer", name: "Extra Paneer (100g)", price: 79 },
 ];
-
-export const testimonials = [
-  { name: "Priya Sharma", location: "Mumbai", rating: 5, text: "FOODBOX changed how I cook! Fresh chopped veggies save me 30 minutes every day.", avatar: "PS" },
-  { name: "Rahul Mehta", location: "Bangalore", rating: 5, text: "The paneer kits are incredible. Tastes just like restaurant food at home.", avatar: "RM" },
-  { name: "Anita Desai", location: "Pune", rating: 4, text: "Family plan is perfect for us. Kids love the quick meals!", avatar: "AD" },
-  { name: "Vikram Singh", location: "Delhi", rating: 5, text: "Gym diet plan helped me hit my protein goals without meal prep stress.", avatar: "VS" },
-];
-
-export const offers = [
-  { title: "Refer & Earn", desc: "Get ₹100 for every friend who orders", icon: "🎁", color: "from-green-500 to-emerald-600" },
-  { title: "First Order", desc: "Flat 30% off with code FRESH30", icon: "🏷️", color: "from-orange-500 to-amber-500" },
-  { title: "Cashback", desc: "5% wallet cashback on every order", icon: "💰", color: "from-blue-500 to-indigo-600" },
-  { title: "Loyalty Points", desc: "Earn 10 points per ₹100 spent", icon: "⭐", color: "from-purple-500 to-violet-600" },
-];
-
-export function getMealKit(id) {
-  return mealKits.find((k) => k.id === id);
-}
-
-export const spiceLabels = ["Mild", "Light", "Medium", "Hot", "Extra Hot"];

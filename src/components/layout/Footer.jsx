@@ -1,32 +1,31 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Instagram, Twitter, Linkedin, Youtube,
   Mail, Phone, MapPin,
-  ArrowRight, CheckCircle,
-  ShieldCheck, Leaf, Truck, Star,
+  Banknote, ListChecks, Scale, Truck,
   Smartphone,
 } from 'lucide-react';
+import { site } from '@/lib/site';
 
 /* ─── Data ──────────────────────────────────────────────── */
 const footerNav = [
   {
     title: 'Product',
     links: [
-      { label: 'Meal Kits',    href: '/meal-kits' },
-      { label: 'How It Works', href: '/#how-it-works' },
-      { label: 'Track Order',  href: '/track' },
-      { label: 'Dashboard',    href: '/dashboard' },
+      { label: 'Meal Kits',      href: '/meal-kits' },
+      { label: 'Weekly Menu',    href: '/weekly-menu' },
+      { label: 'Build Your Box', href: '/build-your-box' },
+      { label: 'Subscriptions',  href: '/account/subscriptions' },
+      { label: 'Track Order',    href: '/track' },
     ],
   },
   {
     title: 'Company',
     links: [
+      { label: 'Help Center', href: '/help' },
       { label: 'About Us', href: '/about' },
       { label: 'Contact',  href: '/contact' },
-      { label: 'Careers',  href: '/about' },
-      { label: 'Blog',     href: '/about' },
     ],
   },
   {
@@ -40,100 +39,37 @@ const footerNav = [
 ];
 
 const socials = [
-  { icon: Instagram, href: '#', label: 'Instagram', color: '#E1306C' },
-  { icon: Twitter,   href: '#', label: 'Twitter',   color: '#1DA1F2' },
-  { icon: Linkedin,  href: '#', label: 'LinkedIn',  color: '#0A66C2' },
-  { icon: Youtube,   href: '#', label: 'YouTube',   color: '#FF0000' },
-];
+  { icon: Instagram, label: 'Instagram', color: '#E1306C' },
+  { icon: Twitter,   label: 'Twitter',   color: '#1DA1F2' },
+  { icon: Linkedin,  label: 'LinkedIn',  color: '#0A66C2' },
+  { icon: Youtube,   label: 'YouTube',   color: '#FF0000' },
+].flatMap((item) => site.socials[item.label] ? [{ ...item, href: site.socials[item.label] }] : []);
 
 const trustBadges = [
-  { icon: ShieldCheck, text: '100% Secure Payments' },
-  { icon: Leaf,        text: 'Farm-Fresh Ingredients' },
-  { icon: Truck,       text: 'Free Delivery Available' },
-  { icon: Star,        text: '4.8★ Customer Rating' },
+  { icon: Scale,      text: 'Pre-Portioned Ingredients' },
+  { icon: ListChecks, text: 'Step-by-Step Recipes' },
+  { icon: Truck,      text: 'Choose Your Delivery Slot' },
+  { icon: Banknote,   text: 'Cash on Delivery' },
 ];
 
 const contact = [
-  { icon: Mail,   text: 'hello@foodbox.in',   href: 'mailto:hello@foodbox.in' },
-  { icon: Phone,  text: '+91 98765 43210',     href: 'tel:+919876543210' },
-  { icon: MapPin, text: 'Mumbai, India 🇮🇳',  href: '#' },
-];
+  site.supportEmail && { icon: Mail, text: site.supportEmail, href: `mailto:${site.supportEmail}` },
+  site.supportPhone && { icon: Phone, text: site.supportPhone, href: `tel:${site.supportPhone.replace(/[^+\d]/g, '')}` },
+  site.address && { icon: MapPin, text: site.address, href: '/contact' },
+].filter(Boolean);
 
-/* ─── Newsletter form ───────────────────────────────────── */
+/* ─── Newsletter ────────────────────────────────────────── */
+// There is no subscriber service yet, so no address is collected (Phase 15).
 function Newsletter() {
-  const [email, setEmail]       = useState('');
-  const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading]   = useState(false);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!email) return;
-    setLoading(true);
-    setTimeout(() => { setLoading(false); setSubmitted(true); }, 900);
-  };
-
   return (
     <div
-      className="rounded-2xl p-6 md:p-8"
-      style={{
-        background: 'rgba(255,107,53,0.06)',
-        border: '1px solid rgba(255,107,53,0.14)',
-      }}
+      className="rounded-2xl p-6"
+      style={{ background: 'rgba(255,107,53,0.06)', border: '1px solid rgba(255,107,53,0.14)' }}
     >
-      <div className="flex items-center gap-2 mb-2">
-        <span
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold"
-          style={{ background: 'rgba(255,107,53,0.12)', color: '#FF6B35' }}
-        >
-          <Mail className="w-3 h-3" /> Newsletter
-        </span>
-      </div>
-      <h3 className="text-lg font-extrabold text-gray-900 tracking-tight mb-1">
-        Get weekly recipes & offers
+      <h3 className="flex items-center gap-2 text-lg font-extrabold text-gray-900 tracking-tight mb-1">
+        <Mail className="w-4 h-4 text-[#FF6B35]" aria-hidden="true" /> Recipe newsletter
       </h3>
-      <p className="text-gray-500 text-sm mb-5 leading-relaxed">
-        Join 12,000+ home cooks. No spam — just great food.
-      </p>
-
-      {submitted ? (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2.5 text-sm font-semibold text-green-700 bg-green-50 border border-green-100 px-4 py-3 rounded-xl"
-        >
-          <CheckCircle className="w-4 h-4 text-green-600 shrink-0" />
-          You're in! Check your inbox for a welcome gift 🎁
-        </motion.div>
-      ) : (
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <input
-            type="email"
-            required
-            placeholder="your@email.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#FF6B35] focus:ring-4 focus:ring-[#FF6B35]/10 transition"
-          />
-          <motion.button
-            type="submit"
-            disabled={loading}
-            whileTap={{ scale: 0.96 }}
-            className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all"
-            style={{
-              background: loading
-                ? '#FFA07A'
-                : 'linear-gradient(135deg, #FF6B35, #FF9A5C)',
-              boxShadow: '0 3px 12px rgba(255,107,53,0.30)',
-            }}
-          >
-            {loading ? (
-              <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-            ) : (
-              <>Subscribe <ArrowRight className="w-3.5 h-3.5" /></>
-            )}
-          </motion.button>
-        </form>
-      )}
+      <p className="text-gray-500 text-sm leading-relaxed">Sign-up isn't open yet.</p>
     </div>
   );
 }
@@ -146,18 +82,16 @@ function AppDownload() {
         Coming Soon
       </p>
       {['App Store', 'Google Play'].map((store) => (
-        <motion.button
+        <div
           key={store}
-          whileHover={{ scale: 1.03, y: -1 }}
-          whileTap={{ scale: 0.97 }}
-          className="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm transition-all text-left"
+          className="flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 bg-white text-left"
         >
           <Smartphone className="w-5 h-5 text-gray-500 shrink-0" />
           <div>
-            <p className="text-[10px] text-gray-400 leading-none">Download on</p>
+            <p className="text-[10px] text-gray-400 leading-none">Planned for</p>
             <p className="text-sm font-bold text-gray-800 mt-0.5">{store}</p>
           </div>
-        </motion.button>
+        </div>
       ))}
     </div>
   );
@@ -203,8 +137,8 @@ export default function Footer() {
             </Link>
 
             <p className="mt-4 text-gray-500 text-sm leading-[1.75] max-w-[260px]">
-              Restaurant-quality meal kits with farm-fresh ingredients, delivered
-              to your door across 25+ Indian cities.
+              Indian meal kits with pre-portioned ingredients and step-by-step
+              recipes to cook at home.
             </p>
 
             {/* Contact info */}
@@ -259,9 +193,9 @@ export default function Footer() {
           {/* ── Nav link columns ── */}
           {footerNav.map(({ title, links }) => (
             <div key={title}>
-              <h4 className="text-xs font-bold text-gray-900 uppercase tracking-widest mb-5">
+              <h3 className="text-xs font-bold text-gray-900 uppercase tracking-widest mb-5">
                 {title}
-              </h4>
+              </h3>
               <ul className="space-y-3.5">
                 {links.map(({ label, href }) => (
                   <li key={label}>
@@ -292,7 +226,7 @@ export default function Footer() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
 
             <p className="text-xs text-gray-400">
-              © {new Date().getFullYear()} FOODBOX Technologies Pvt. Ltd. · All rights reserved.
+              © {new Date().getFullYear()} FOODBOX · All rights reserved.
             </p>
 
             <div className="flex items-center gap-5">

@@ -1,463 +1,219 @@
-import { Suspense, useMemo, useState, useEffect, useRef } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { Search, SlidersHorizontal, Sparkles, X, ArrowRight, RefreshCw } from "lucide-react";
-import { mealKits, categories, spiceLabels } from "@/lib/data";
+import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { SlidersHorizontal, Sparkles, X } from "lucide-react";
+import FilterPanel from "@/components/catalogue/FilterPanel";
+import PageLinks from "@/components/catalogue/PageLinks";
+import SearchBox from "@/components/catalogue/SearchBox";
+import { CatalogueError, CatalogueSkeletons } from "@/components/ui/CatalogueFeedback";
+import Dialog from "@/components/ui/Dialog";
 import MealKitCard from "@/components/ui/MealKitCard";
-import ProductSkeleton from "@/components/ui/ProductSkeleton";
+import { cataloguePath, productsPath, useCatalogue } from "@/lib/catalogue";
+import { activeChoices, emptyFilters, fromApiFilters, readFilters, sortOptions, writeFilters } from "@/lib/catalogue-filters";
+import { useDebounced } from "@/lib/use-debounced";
 
-/* ─── Animation variants ──────────────────────────────────── */
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show:   { opacity: 1, transition: { staggerChildren: 0.045 } },
-  exit:   { opacity: 0, transition: { duration: 0.15 } },
-};
+const mealsText = (count) => `${count} ${count === 1 ? "meal" : "meals"}`;
+const tab = "flex min-h-11 shrink-0 items-center rounded-xl px-4 text-sm font-semibold transition-colors";
+const tabStyle = (selected) => `${tab} ${selected ? "bg-gray-900 text-white" : "border border-gray-200 bg-white text-gray-800 hover:border-gray-900"}`;
 
-const itemVariants = {
-  hidden: { opacity: 0, y: 18, scale: 0.97 },
-  show:   { opacity: 1, y: 0,  scale: 1,   transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } },
-  exit:   { opacity: 0, y: -8, scale: 0.96, transition: { duration: 0.2 } },
-};
-
-/* ─── Compute auto-fit grid columns based on result count ──── */
-function gridClass(count) {
-  if (count === 0) return "";
-  if (count === 1) return "grid-cols-1 max-w-sm mx-auto";
-  if (count === 2) return "grid-cols-1 sm:grid-cols-2 max-w-xl mx-auto";
-  if (count === 3) return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
-  return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-}
-
-/* ─── Skeleton loader grid ────────────────────────────────── */
-function SkeletonGrid({ count = 8 }) {
+/** On small screens choices are collected first and applied together, with the number of results on the button. */
+function FilterSheet({ filters, onApply, onClose }) {
+  const [draft, setDraft] = useState(filters);
+  const { meta, pending, updating, error } = useCatalogue(productsPath({ ...draft, page: 1 }), { keep: true });
+  const count = activeChoices({ ...draft, q: "" }).length;
+  const ready = !pending && !updating && !error;
   return (
-    <div className={`grid ${gridClass(count)} gap-5 mt-12`}>
-      {Array.from({ length: count }).map((_, i) => (
-        <ProductSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
-
-/* ─── "You might also like" recommendation strip ─────────── */
-function RecommendedStrip({ excluded, onReset }) {
-  const recommended = useMemo(
-    () => mealKits.filter((k) => !excluded.includes(k.id)).slice(0, 4),
-    [excluded]
-  );
-  if (recommended.length === 0) return null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 12 }}
-      transition={{ duration: 0.45 }}
-      className="mt-16"
-    >
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <span
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold mb-2"
-            style={{ background: 'rgba(255,107,53,0.08)', color: '#FF6B35', border: '1px solid rgba(255,107,53,0.15)' }}
-          >
-            <Sparkles size={11} /> You Might Like
-          </span>
-          <h3 className="text-lg font-extrabold text-gray-900 tracking-tight">Popular picks from our full menu</h3>
-        </div>
-        <button
-          onClick={onReset}
-          className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors"
-        >
-          <RefreshCw size={14} /> Clear filters
-        </button>
+    <Dialog label="Filters" onClose={onClose} className="m-0 mt-auto max-h-[88dvh] w-full max-w-none rounded-t-3xl bg-white p-0 text-gray-900 open:flex open:flex-col sm:mx-auto sm:max-w-lg">
+      <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
+        <h2 className="text-lg font-bold">Filters{count > 0 && ` (${count})`}</h2>
+        <button type="button" aria-label="Close filters" onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-gray-100"><X className="h-5 w-5" aria-hidden="true" /></button>
       </div>
-
-      <div className={`grid ${gridClass(recommended.length)} gap-5`}>
-        {recommended.map((kit) => {
-          const categoryName = categories.find((c) => c.id === kit.category)?.name || "";
-          return (
-            <motion.div key={kit.id} variants={itemVariants} initial="hidden" animate="show">
-              <MealKitCard kit={kit} categoryName={categoryName} />
-            </motion.div>
-          );
-        })}
+      <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+        <FilterPanel idPrefix="sheet" filters={draft} facets={meta?.facets} onChange={(change) => setDraft({ ...draft, ...change, page: 1 })} />
       </div>
-    </motion.div>
+      <div className="flex gap-3 border-t border-gray-200 px-5 py-4">
+        <button type="button" disabled={!count} onClick={() => setDraft({ ...emptyFilters, q: draft.q, sort: draft.sort })} className="min-h-12 flex-1 rounded-xl border border-gray-300 text-sm font-semibold disabled:opacity-50">Clear all</button>
+        <button type="button" onClick={() => onApply(draft)} className="min-h-12 flex-[2] rounded-xl bg-gray-900 text-sm font-semibold text-white">{ready ? `Show ${mealsText(meta.total)}` : "Show meals"}</button>
+      </div>
+    </Dialog>
   );
 }
 
-/* ─── Active filter pill row ─────────────────────────────── */
-function ActiveFilterPills({ search, spiceFilter, categoryFilter, onClearSearch, onClearSpice }) {
-  const activeFilters = [];
-  if (categoryFilter) {
-    const cat = categories.find((c) => c.id === categoryFilter);
-    if (cat) activeFilters.push({ label: `${cat.icon} ${cat.name}`, key: "category" });
-  }
-  if (spiceFilter !== null) activeFilters.push({ label: `🌶️ ${spiceLabels[spiceFilter - 1]}`, key: "spice", onClear: onClearSpice });
-  if (search) activeFilters.push({ label: `"${search}"`, key: "search", onClear: onClearSearch });
-
-  if (activeFilters.length === 0) return null;
-
+/** Ready-made filters for a visitor who has not chosen anything yet. */
+function Collections() {
+  const { data } = useCatalogue("/products/collections");
+  if (!data?.length) return null;
   return (
-    <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: "auto" }}
-      exit={{ opacity: 0, height: 0 }}
-      className="flex flex-wrap items-center gap-2 mb-6 overflow-hidden"
-    >
-      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active:</span>
-      {activeFilters.map(({ label, key, onClear }) => (
-        <span
-          key={key}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
-          style={{ background: 'rgba(255,107,53,0.08)', color: '#FF6B35', border: '1px solid rgba(255,107,53,0.18)' }}
-        >
-          {label}
-          {onClear && (
-            <button onClick={onClear} className="hover:opacity-70 transition-opacity ml-0.5" aria-label={`Remove ${key} filter`}>
-              <X size={11} strokeWidth={2.5} />
-            </button>
-          )}
-        </span>
-      ))}
-    </motion.div>
-  );
-}
-
-/* ─── Smart empty state ──────────────────────────────────── */
-function EmptyState({ search, spiceFilter, onReset }) {
-  return (
-    <motion.div
-      key="empty-state"
-      initial={{ opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ duration: 0.35 }}
-      className="py-20 text-center"
-    >
-      <div
-        className="inline-flex w-20 h-20 rounded-full items-center justify-center mx-auto mb-6 text-3xl"
-        style={{ background: 'rgba(255,107,53,0.06)', border: '1.5px dashed rgba(255,107,53,0.25)' }}
-      >
-        {search ? "🔍" : "🌶️"}
-      </div>
-      <h3 className="text-xl font-extrabold text-gray-900 mb-2 tracking-tight">No results found</h3>
-      <p className="text-sm text-gray-400 max-w-xs mx-auto leading-relaxed mb-8">
-        {search
-          ? `No meal kits matched "${search}". Try a different keyword.`
-          : spiceFilter
-          ? `No kits at that spice level right now. Try a different heat level.`
-          : "No kits match all your filters together. Try relaxing one."}
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <button
-          onClick={onReset}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white"
-          style={{ background: '#FF6B35', boxShadow: '0 4px 14px rgba(255,107,53,0.3)' }}
-        >
-          <RefreshCw size={14} /> Reset All Filters
-        </button>
-        <Link
-          to="/meal-kits"
-          className="inline-flex items-center gap-1.5 px-6 py-3 rounded-xl text-sm font-semibold text-gray-600 border border-gray-200 hover:border-gray-300 bg-white transition"
-        >
-          Browse All Kits <ArrowRight size={14} />
+    <nav aria-label="Quick choices" className="mt-5 flex flex-wrap items-center gap-2 text-sm">
+      <span className="mr-1 font-semibold text-gray-700">Quick choices</span>
+      {data.map(({ id, name, rule, count, filters }) => (
+        <Link key={id} to={cataloguePath(fromApiFilters(filters))} title={rule} className="flex min-h-10 items-center rounded-full border border-gray-300 bg-white px-4 font-medium text-gray-900 hover:border-gray-900">
+          {name}<span className="ml-2 text-xs tabular-nums text-gray-600">{count}<span className="sr-only">{count === 1 ? " meal" : " meals"}</span></span>
         </Link>
+      ))}
+    </nav>
+  );
+}
+
+function NothingFound({ filters, choices, onSelect, onClear }) {
+  return (
+    <div className="rounded-3xl border border-gray-200 bg-white p-8 text-center sm:p-12">
+      <h2 className="text-xl font-bold text-gray-900">No meal matches all of this</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-gray-700">
+        {filters.excludeAllergen.length > 0 ? "Meals without a reviewed allergen list are left out as well. " : ""}
+        {choices.length > 1 ? "Take one choice away to see more:" : filters.q ? "Check the spelling, or search for a single ingredient." : "Take this choice away to see more:"}
+      </p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {(choices.length > 1 || !filters.q) && choices.map(({ key, label, next }) => (
+          <button key={key} type="button" onClick={() => onSelect(next)} className="min-h-11 rounded-full border border-gray-300 px-4 text-sm font-medium text-gray-900 hover:border-gray-900">Without {label}</button>
+        ))}
       </div>
-    </motion.div>
-  );
-}
-
-/* ─── Result count badge ─────────────────────────────────── */
-function ResultCount({ count, total, isFiltering }) {
-  if (!isFiltering) return null;
-  return (
-    <motion.span
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="text-xs font-semibold text-gray-400 ml-auto shrink-0"
-    >
-      {count} of {total} kits
-    </motion.span>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════
-   Main page component
-═══════════════════════════════════════════════════════════ */
-function MealKitsContent() {
-  const [searchParams] = useSearchParams();
-  const categoryFilter = searchParams.get("category") || "";
-  const [search, setSearch]           = useState("");
-  const [spiceFilter, setSpiceFilter] = useState(null);
-  const [isFiltering, setIsFiltering] = useState(false);
-  const filterTimer = useRef(null);
-
-  // Simulate brief transition delay when filters change
-  const handleSearch = (val) => {
-    setSearch(val);
-    setIsFiltering(true);
-    clearTimeout(filterTimer.current);
-    filterTimer.current = setTimeout(() => setIsFiltering(false), 280);
-  };
-
-  const handleSpice = (val) => {
-    setSpiceFilter(val);
-    setIsFiltering(true);
-    clearTimeout(filterTimer.current);
-    filterTimer.current = setTimeout(() => setIsFiltering(false), 280);
-  };
-
-  useEffect(() => () => clearTimeout(filterTimer.current), []);
-
-  const filtered = useMemo(() => {
-    return mealKits.filter((kit) => {
-      const matchCategory = !categoryFilter || kit.category === categoryFilter;
-      const matchSearch   = kit.name.toLowerCase().includes(search.toLowerCase());
-      const matchSpice    = spiceFilter === null || kit.spiceLevel === spiceFilter;
-      return matchCategory && matchSearch && matchSpice;
-    });
-  }, [categoryFilter, search, spiceFilter]);
-
-  const hasActiveFilters = !!search || spiceFilter !== null || !!categoryFilter;
-  const showRecommended  = !isFiltering && filtered.length > 0 && filtered.length <= 3 && hasActiveFilters;
-  const showEmpty        = !isFiltering && filtered.length === 0;
-
-  const resetFilters = () => {
-    setSearch("");
-    setSpiceFilter(null);
-  };
-
-  return (
-    <div className="min-h-screen bg-canvas pb-28 pt-28 relative overflow-hidden">
-      {/* ── Ambient glows ── */}
-      <div className="absolute top-0 right-0 w-[600px] h-[400px] pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse at 80% 0%, rgba(255,107,53,0.06) 0%, transparent 65%)' }} />
-      <div className="absolute top-1/3 left-0 w-[400px] h-[300px] pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.04) 0%, transparent 70%)' }} />
-
-      <main className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 relative">
-
-        {/* ── Page Header ── */}
-        <header className="mb-14 text-center sm:text-left">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-5"
-            style={{ background: 'rgba(255,107,53,0.08)', border: '1px solid rgba(255,107,53,0.18)', color: '#FF6B35' }}
-          >
-            <Sparkles size={12} /> Our Weekly Menu
-          </motion.div>
-          <motion.h1
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.05 }}
-            className="text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-[1.1] tracking-tight text-gray-900 mb-5"
-          >
-            Indian Culinary Classics
-          </motion.h1>
-          <motion.p
-            initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-base md:text-lg text-gray-500 max-w-2xl leading-relaxed"
-          >
-            Chef-curated meal kits featuring authentic spices and farm-fresh ingredients.
-            Experience the heritage of traditional Indian kitchens, delivered to your doorstep.
-          </motion.p>
-        </header>
-
-        {/* ── Category filter chips ── */}
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 }} className="mb-8">
-          <div className="flex gap-2.5 overflow-x-auto pb-3 scrollbar-hide -mx-5 px-5 sm:mx-0 sm:px-0">
-            <Link
-              to="/meal-kits"
-              className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all duration-200 shrink-0 cursor-pointer ${
-                !categoryFilter
-                  ? "bg-cta text-white shadow-[0_4px_16px_rgba(255,107,53,0.25)]"
-                  : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50"
-              }`}
-            >
-              All Categories
-            </Link>
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/meal-kits?category=${cat.id}`}
-                className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all duration-200 shrink-0 cursor-pointer ${
-                  categoryFilter === cat.id
-                    ? "bg-cta text-white shadow-[0_4px_16px_rgba(255,107,53,0.25)]"
-                    : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50"
-                }`}
-              >
-                <span className="mr-1.5">{cat.icon}</span>{cat.name}
-              </Link>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* ── Search & Spice filter bar ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2 }}
-          className="bg-white rounded-3xl p-5 border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.03)] mb-6"
-        >
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            {/* Search */}
-            <div className="relative max-w-md flex-1">
-              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="search"
-                placeholder="Search meal kits..."
-                value={search}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-11 pr-10 text-sm text-gray-900 focus:border-cta focus:outline-none focus:ring-4 focus:ring-cta/5 transition"
-              />
-              {search && (
-                <button
-                  onClick={() => handleSearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
-                  aria-label="Clear search"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-
-            {/* Spice levels */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 text-gray-500 mr-2 text-sm font-semibold">
-                <SlidersHorizontal className="h-4 w-4" />
-                <span>Spice:</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSpice(null)}
-                className={`rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  spiceFilter === null
-                    ? "bg-gray-900 text-white shadow-md shadow-gray-900/10"
-                    : "bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100 hover:border-gray-300"
-                }`}
-              >
-                All
-              </button>
-              {spiceLabels.map((label, i) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => handleSpice(i + 1)}
-                  className={`rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                    spiceFilter === i + 1
-                      ? "bg-cta text-white shadow-md shadow-cta/10"
-                      : "bg-gray-50 border border-gray-200 text-gray-600 hover:bg-gray-100 hover:border-gray-300"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-
-        {/* ── Active filter pills + result count ── */}
-        <AnimatePresence>
-          {hasActiveFilters && (
-            <motion.div
-              key="filter-row"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25 }}
-              className="flex items-center gap-3 flex-wrap mb-6 overflow-hidden"
-            >
-              <ActiveFilterPills
-                search={search}
-                spiceFilter={spiceFilter}
-                categoryFilter={categoryFilter}
-                onClearSearch={() => handleSearch("")}
-                onClearSpice={() => handleSpice(null)}
-              />
-              <ResultCount count={filtered.length} total={mealKits.length} isFiltering={hasActiveFilters} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* ── Catalog area ── */}
-        <LayoutGroup>
-          <AnimatePresence mode="wait">
-
-            {/* Skeleton while filtering transition happens */}
-            {isFiltering && (
-              <motion.div
-                key="skeletons"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                <SkeletonGrid count={Math.max(filtered.length, 4)} />
-              </motion.div>
-            )}
-
-            {/* Empty state */}
-            {!isFiltering && showEmpty && (
-              <EmptyState
-                key="empty"
-                search={search}
-                spiceFilter={spiceFilter}
-                onReset={resetFilters}
-              />
-            )}
-
-            {/* Results grid */}
-            {!isFiltering && !showEmpty && (
-              <motion.div key="grid">
-                <motion.div
-                  variants={containerVariants}
-                  initial="hidden"
-                  animate="show"
-                  exit="exit"
-                  className={`grid ${gridClass(filtered.length)} gap-5`}
-                >
-                  {filtered.map((kit) => {
-                    const categoryName = categories.find((c) => c.id === kit.category)?.name || "FOODBOX Gourmet";
-                    return (
-                      <motion.div key={kit.id} variants={itemVariants} layout>
-                        <MealKitCard kit={kit} categoryName={categoryName} />
-                      </motion.div>
-                    );
-                  })}
-                </motion.div>
-
-                {/* Recommendation strip when few results */}
-                <AnimatePresence>
-                  {showRecommended && (
-                    <RecommendedStrip
-                      excluded={filtered.map((k) => k.id)}
-                      onReset={resetFilters}
-                    />
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            )}
-
-          </AnimatePresence>
-        </LayoutGroup>
-
-      </main>
+      <button type="button" onClick={onClear} className="mt-6 min-h-11 text-sm font-semibold text-gray-900 underline">Show the whole menu</button>
     </div>
   );
 }
 
-/* ─── Suspense-wrapped export ─────────────────────────────── */
 export default function MealKitsPage() {
+  const [url, setUrl] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const filters = useMemo(() => readFilters(url), [url]);
+  // The controls show a new choice at once, not only after the address has changed.
+  const [shown, setShown] = useOptimistic(filters);
+  const [typed, setTyped] = useState(filters.q);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const results = useRef(null);
+
+  // The text field follows the address, except when the address changed because of the typing itself.
+  const [seenKey, setSeenKey] = useState(location.key);
+  if (seenKey !== location.key) {
+    setSeenKey(location.key);
+    if (navigationType === "POP" || !location.state?.typed) setTyped(filters.q);
+  }
+
+  const canonical = String(writeFilters(filters));
+  useEffect(() => {
+    if (canonical !== String(url)) setUrl(canonical, { replace: true });
+  }, [canonical, url, setUrl]);
+
+  function apply(next) {
+    startTransition(async () => {
+      setShown(next);
+      await navigate(cataloguePath(next));
+    });
+  }
+  function search(text) {
+    // One entry in the browser history per search, not per letter.
+    if (text !== filters.q) setUrl(writeFilters({ ...filters, q: text, page: 1 }), { replace: Boolean(filters.q), state: { typed: true } });
+  }
+  const settled = useDebounced(typed.trim(), 350);
+  const waiting = typed.trim() !== filters.q;
+  useEffect(() => {
+    if (settled === typed.trim() && settled !== filters.q) search(settled);
+    // Only finished typing starts a search. Every other change of the address must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled]);
+
+  const catalogue = useCatalogue(productsPath(filters), { live: true, keep: true });
+  const { data, meta, error, pending, updating, reload } = catalogue;
+  const categories = useCatalogue("/categories", { live: true });
+  const names = new Map(categories.data?.map(({ slug, name }) => [slug, name]));
+  const choices = activeChoices(shown, names);
+  const clear = () => { setTyped(""); apply({ ...emptyFilters, sort: shown.sort }); };
+  const change = (part) => apply({ ...shown, q: typed.trim(), ...part, page: 1 });
+  const only = shown.category.length === 1 ? shown.category[0] : null;
+
+  // A page that no longer exists, for example after a filter in a shared link found less, shows the last one instead.
+  const lastPage = Math.max(1, meta?.totalPages ?? 1);
+  const beyond = Boolean(meta) && !updating && filters.page > lastPage;
+  useEffect(() => {
+    if (beyond) setUrl(writeFilters({ ...filters, page: lastPage }), { replace: true });
+  }, [beyond, filters, lastPage, setUrl]);
+
+  const shownPage = useRef(filters.page);
+  useEffect(() => {
+    if (shownPage.current === filters.page) return;
+    shownPage.current = filters.page;
+    results.current?.focus({ preventScroll: true });
+    results.current?.scrollIntoView({ block: "start" });
+  }, [filters.page]);
+
+  const busy = updating || waiting;
+  const title = error ? "Meals" : pending ? "Loading meals…" : mealsText(meta.total);
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen pt-28 px-5 max-w-7xl mx-auto">
-          <div className="h-12 w-48 rounded-2xl shimmer mb-10" />
-          <SkeletonGrid count={8} />
+    <div className="min-h-screen bg-canvas px-5 pb-28 pt-28 sm:px-8">
+      <div className="mx-auto max-w-7xl">
+        <motion.header initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
+          <span className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-4 py-2 text-xs font-bold text-cta"><Sparkles size={14} aria-hidden="true" /> Our Menu</span>
+          <h1 className="my-4 text-4xl font-extrabold tracking-tight text-gray-900 md:text-6xl">Indian Culinary Classics</h1>
+          <p className="max-w-2xl text-gray-600">Explore meal kits with pre-portioned ingredients for cooking at home.</p>
+        </motion.header>
+
+        <SearchBox value={typed} onChange={setTyped} onSearch={search} />
+        {choices.length === 0 && !typed && <Collections />}
+
+        {categories.error && <div className="mt-5"><CatalogueError error={categories.error} retry={categories.reload} /></div>}
+        <nav aria-label="Meal kit categories" aria-busy={categories.pending} className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-2 scrollbar-hide sm:-mx-8 sm:px-8">
+          <button type="button" aria-pressed={!shown.category.length} className={tabStyle(!shown.category.length)} onClick={() => change({ category: [] })}>All categories</button>
+          {categories.data?.map((item) => (
+            <button key={item.slug} type="button" aria-pressed={only === item.slug} className={tabStyle(only === item.slug)} onClick={() => change({ category: [item.slug] })}>
+              {item.icon && <span aria-hidden="true" className="mr-1.5">{item.icon}</span>}{item.name}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-8 gap-10 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
+          <aside aria-label="Filters" className="hidden lg:block">
+            <FilterPanel idPrefix="side" filters={shown} facets={meta?.facets} onChange={change} />
+          </aside>
+
+          <section aria-labelledby="results-title" aria-busy={pending || busy}>
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <h2 id="results-title" ref={results} tabIndex={-1} className="mr-auto basis-full scroll-mt-28 text-lg sm:basis-auto font-bold text-gray-900 focus:outline-none">
+                {title}
+              </h2>
+              <p role="status" className="sr-only">{title}</p>
+              <button type="button" onClick={() => setSheetOpen(true)} className="flex min-h-11 items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-900 lg:hidden">
+                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters{choices.length - (filters.q ? 1 : 0) > 0 && ` (${choices.length - (filters.q ? 1 : 0)})`}
+              </button>
+              <label className="flex min-w-0 flex-1 items-center text-sm font-medium text-gray-700 sm:flex-none">
+                <span className="mr-2 hidden sm:inline">Sort by</span>
+                <select aria-label="Sort by" value={shown.sort} onChange={(event) => change({ sort: event.target.value })} className="h-11 w-full min-w-0 rounded-xl sm:max-w-48 border border-gray-300 bg-white px-3 text-sm text-gray-900">
+                  {sortOptions.map(([value, label]) => <option key={value} value={value}>{value === "" && filters.q ? "Best match" : label}</option>)}
+                </select>
+              </label>
+            </div>
+
+            {choices.length > 0 && (
+              <ul aria-label="Active choices" className="mb-5 flex flex-wrap items-center gap-2">
+                {choices.map(({ key, label, next }) => (
+                  <li key={key}>
+                    <button type="button" aria-label={`Remove ${label}`} onClick={() => { if (key === "q") setTyped(""); apply(next); }}
+                      className="flex min-h-9 items-center gap-1.5 rounded-full bg-gray-200/70 px-3 text-xs font-semibold text-gray-900 hover:bg-gray-300">
+                      {label}<X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+                <li><button type="button" onClick={clear} className="min-h-9 px-2 text-xs font-semibold text-gray-900 underline">Clear all</button></li>
+              </ul>
+            )}
+            {meta?.corrections.length > 0 && !busy && data?.length > 0 && (
+              <p role="status" className="mb-5 text-sm text-gray-700">
+                Nothing on the menu matches {meta.corrections.map(({ from }) => `“${from}”`).join(" and ")}. These are the results for <strong>{meta.corrections.map(({ to }) => to).join(" ")}</strong>.
+              </p>
+            )}
+
+            {pending ? <CatalogueSkeletons /> : error ? <CatalogueError error={error} retry={reload} /> : data.length ? (
+              <div className={`grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 ${busy ? "opacity-60" : ""}`}>
+                {data.map((kit) => <MealKitCard key={kit.id} kit={kit} />)}
+              </div>
+            ) : !beyond && <NothingFound filters={filters} choices={choices} onSelect={(next) => { setTyped(next.q); apply(next); }} onClear={() => { setTyped(""); apply(emptyFilters); }} />}
+            {!error && meta && <PageLinks page={Math.min(filters.page, lastPage)} totalPages={meta.totalPages} to={(page) => cataloguePath({ ...filters, page })} />}
+          </section>
         </div>
-      }
-    >
-      <MealKitsContent />
-    </Suspense>
+      </div>
+      {sheetOpen && <FilterSheet filters={filters} onClose={() => setSheetOpen(false)} onApply={(next) => { setSheetOpen(false); apply(next); }} />}
+    </div>
   );
 }
-
-

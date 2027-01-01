@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import PageHero from "@/components/ui/PageHero";
+import { site } from "@/lib/site";
 import { Shield, Eye, Lock, Database } from "lucide-react";
 
 export default function PrivacyPage() {
@@ -7,17 +8,17 @@ export default function PrivacyPage() {
     {
       icon: Eye,
       title: "Data We Collect",
-      content: "We collect basic contact information (name, email address, shipping address, and phone number) to process your orders and handle deliveries smoothly. We also monitor site usage using secure cookies to optimize your experience.",
+      content: "We collect basic contact information (name, email address, shipping address, and phone number) to process your orders and handle deliveries smoothly. We use essential cookies to keep you signed in and to protect forms. Until you sign in, your cart is saved only in your browser, without your name or contact details.",
     },
     {
       icon: Lock,
       title: "Security & Encryption",
-      content: "Your security is our absolute priority. All financial transactions are handled by PCI-DSS compliant secure payment gateways. FOODBOX never stores your credit card credentials on our servers. Your password is stored using state-of-the-art secure hashing protocols.",
+      content: "Orders are paid in cash on delivery or, where online payment is offered, through Razorpay. Card, UPI, and bank details are entered in Razorpay's own window and never reach FOODBOX. We keep the amount, the status, and Razorpay's reference of a payment or refund. Your password is stored as a one-way hash, and sign-in cookies cannot be read by scripts on the page.",
     },
     {
       icon: Database,
       title: "Third-Party Sharing",
-      content: "We never sell, rent, or trade your personal data. We only share critical logistics data with verified shipping partners to ensure your kitchen kits reach your doorstep fresh and on time.",
+      content: "We never sell, rent, or trade your personal data. Your name, address, and phone number are used to deliver your order.",
     },
   ];
 
@@ -42,7 +43,7 @@ export default function PrivacyPage() {
             </div>
             <div>
               <p className="text-xs font-semibold text-brand-green uppercase tracking-wider">Privacy Standard</p>
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white">GDPR & DPB Compliant</h2>
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white">How we handle your data</h2>
             </div>
           </div>
 
@@ -67,7 +68,7 @@ export default function PrivacyPage() {
             <div>
               <h4 className="font-bold text-gray-900 dark:text-white">Your data rights</h4>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                Under modern data protection regulations, you have full rights to request access to, edit, or delete any personal information we hold. Simply email privacy@foodbox.in.
+                You can ask to see, correct, or delete the personal information we hold. Saved addresses can be changed or removed from your dashboard.{site.supportEmail && ` For other requests, email ${site.supportEmail}.`}
               </p>
             </div>
           </div>

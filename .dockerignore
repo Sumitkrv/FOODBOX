@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.github
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+server/.mail
+tests
+docs
+*.log
+.DS_Store

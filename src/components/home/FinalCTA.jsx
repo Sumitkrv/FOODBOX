@@ -58,8 +58,8 @@ export default function FinalCTA() {
               viewport={viewport('-40px')}
               className="mt-5 text-lg text-gray-400 max-w-lg mx-auto leading-relaxed"
             >
-              Join thousands of happy customers who&apos;ve transformed their
-              weeknight meals. Your first box is on us.
+              Pick a kit, choose your servings, and cook a fresh Indian meal
+              at home.
             </motion.p>
 
             <motion.div

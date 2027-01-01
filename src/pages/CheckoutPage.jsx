@@ -1,415 +1,362 @@
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { CalendarClock, MapPin, Package, ShoppingBag, TimerOff } from "lucide-react";
+import { AddressForm } from "@/components/account/AddressBook";
+import CartNotices from "@/components/cart/CartNotices";
+import CouponForm from "@/components/cart/CouponForm";
+import PriceBreakdown from "@/components/cart/PriceBreakdown";
+import HeldCheckout from "@/components/checkout/HeldCheckout";
+import OrderItems from "@/components/checkout/OrderItems";
+import SlotPicker from "@/components/checkout/SlotPicker";
+import { PinAnswer } from "@/components/delivery/PinCheck";
+import { CatalogueError } from "@/components/ui/CatalogueFeedback";
+import { useAuth } from "@/context/auth-context";
 import { useCart } from "@/context/CartContext";
-import { CreditCard, MapPin, Check, ShoppingBag, ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { privateGet, privateWrite } from "@/lib/auth-client";
+import { priceText, useCatalogue } from "@/lib/catalogue";
+import { quoteChanges, sessionPattern, stepFor, steps } from "@/lib/checkout-steps";
+import { addressLine, addressName, longDayText, windowText } from "@/lib/delivery-labels";
+import { newKey } from "@/lib/guest-cart";
+import { confirmationPath, orderPath } from "@/lib/orders";
+import { useOnlinePayment } from "@/lib/use-online-payment";
+
+const panel = "rounded-3xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-8";
+const alertBox = "mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200";
+const noteBox = "mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100";
+const again = "font-semibold underline";
+/** An answer with the moment it arrived, which the countdown starts from. */
+const stamped = (data) => ({ data, receivedAt: Date.now() });
+
+function Frame({ children }) {
+  return (
+    <div data-dark-mode-top className="min-h-screen bg-brand-cream px-4 py-28 text-gray-900 dark:bg-gray-950 dark:text-white sm:px-5">
+      <div className="mx-auto max-w-6xl"><h1 className="mb-6 text-4xl font-extrabold">Checkout</h1>{children}</div>
+    </div>
+  );
+}
+
+function Progress({ step, onStep }) {
+  return (
+    <ol className="mb-6 flex flex-wrap gap-2 text-sm font-semibold sm:gap-3" aria-label="Checkout progress">
+      {steps.map((label, index) => (
+        <li key={label} aria-current={index === step ? "step" : undefined}>
+          {index < step && onStep ? <button type="button" onClick={() => onStep(index)} className="min-h-11 rounded-full bg-emerald-100 px-4 text-emerald-950 hover:underline dark:bg-emerald-950 dark:text-emerald-100">{index + 1}. {label}</button>
+            : <span className={`flex min-h-11 items-center rounded-full px-4 ${index === step ? "bg-cta text-white" : "bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200"}`}>{index + 1}. {label}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const move = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } };
+function Layout({ id, children, summary }) {
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <AnimatePresence mode="wait"><motion.section key={id} className={`${panel} min-w-0`} {...move}>{children}</motion.section></AnimatePresence>
+      <aside className={`${panel} min-w-0 lg:sticky lg:top-24`} aria-label="Order summary"><h2 className="mb-3 text-lg font-extrabold">Order summary</h2>{summary}</aside>
+    </div>
+  );
+}
+
+/* ---------- Steps 1 to 3: nothing is reserved yet ---------- */
+
+function AddressStep({ addresses, address, onChoose, onNext }) {
+  const [form, setForm] = useState(null);
+  const answer = useCatalogue(address ? `/delivery/serviceability?pincode=${address.postalCode}` : null, { live: true, fresh: true });
+  const list = addresses.data ?? [];
+  return (
+    <div className="space-y-5">
+      <h2 className="flex items-center gap-2 text-xl font-extrabold"><MapPin className="h-5 w-5 text-cta" aria-hidden="true" /> Where should we deliver?</h2>
+      {addresses.pending && <p role="status">Loading addresses…</p>}
+      {addresses.error && <CatalogueError error={addresses.error} retry={addresses.reload} />}
+      {list.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="sr-only">Delivery address</legend>
+          {list.map((item) => (
+            <div key={item.id} className={`flex flex-wrap items-start gap-3 rounded-2xl border p-3 text-sm ${item.id === address?.id ? "border-cta bg-orange-50 dark:bg-orange-950/30" : "border-gray-200 dark:border-gray-700"}`}>
+              <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+                <input type="radio" name="delivery-address" className="mt-0.5" checked={item.id === address?.id} onChange={() => onChoose(item)} />
+                <span className="min-w-0 break-words"><strong>{addressName(item)}</strong>{item.isDefault && " · Default"}<br />{item.recipientName} · {item.phone}<br />{addressLine(item)}</span>
+              </label>
+              <button type="button" className="min-h-11 font-semibold underline" onClick={() => setForm(item)} aria-label={`Edit ${addressName(item)}`}>Edit</button>
+            </div>
+          ))}
+        </fieldset>
+      )}
+      {address && !form && <PinAnswer pin={address.postalCode} />}
+      {form ? <AddressForm key={form.id ?? "new"} record={form === "new" ? null : form} onCancel={() => setForm(null)} onSaved={(saved) => { setForm(null); onChoose(saved); addresses.reload(); }} />
+        : <button type="button" className="btn-secondary" onClick={() => setForm("new")}>Add delivery address</button>}
+      <div><button type="button" className="btn-primary disabled:opacity-50" disabled={!address || Boolean(form) || answer.data?.status !== "SERVICEABLE"} onClick={onNext}>Continue to delivery time</button></div>
+    </div>
+  );
+}
+
+function Review({ quote, changes, address, busy, onBack, onConfirm }) {
+  const { data, error, isFetching, refetch } = quote;
+  return (
+    <div className="space-y-5">
+      <h2 className="flex items-center gap-2 text-xl font-extrabold"><Package className="h-5 w-5 text-cta" aria-hidden="true" /> Review your box</h2>
+      {changes?.length > 0 && <div role="alert" className={noteBox}><p className="font-bold">Something changed since you last looked. Nothing was reserved.</p><ul className="mt-1 list-disc pl-5">{changes.map((text) => <li key={text}>{text}</li>)}</ul></div>}
+      {error && !isFetching && <CatalogueError error={error} retry={() => void refetch()} />}
+      {isFetching && !data && <p role="status">Checking prices and availability…</p>}
+      {data && (
+        <>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <div className="min-w-0"><dt className="font-bold">Address</dt><dd className="break-words">{data.address.recipientName}, {addressLine(data.address)}</dd><dd><button type="button" className={`${again} min-h-9`} onClick={() => onBack(0)}>Change the address</button></dd></div>
+            <div><dt className="font-bold">Delivery</dt><dd>{longDayText(data.slot.date)}, {windowText(data.slot)}</dd><dd><button type="button" className={`${again} min-h-9`} onClick={() => onBack(1)}>Change the time</button></dd></div>
+          </dl>
+          <OrderItems items={data.items} />
+          <Link to="/cart" className={`${again} inline-flex min-h-9 items-center text-sm`}>Edit your cart</Link>
+        </>
+      )}
+      {data?.paymentMethods.length === 0 && <p role="alert" className={noteBox}>Ordering is not open yet, because no way to pay is available. Your cart is saved, and nothing was reserved.</p>}
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => onBack(1)}>Back</button>
+        <button type="button" className="btn-primary disabled:opacity-50" disabled={!data || !data.paymentMethods.length || !address || busy || isFetching} onClick={onConfirm}>{busy ? "Reserving…" : data ? `Reserve and continue · ${priceText(data.pricing.totalMinor)}` : "Reserve and continue"}</button>
+      </div>
+      {data && <p className="text-xs text-gray-600 dark:text-gray-400">The next step keeps your ingredients and your delivery place for {Math.round(data.holdSeconds / 60)} minutes. It is not an order yet, and nothing is charged.</p>}
+    </div>
+  );
+}
+
+function Chooser({ start, onHeld }) {
+  const { user } = useAuth();
+  const cart = useCart();
+  const client = useQueryClient();
+  const addresses = useCatalogue("/users/me/addresses", { privateAccess: true, live: true, scope: user.id });
+  const [step, setStep] = useState(start ? 2 : 0);
+  const [addressId, setAddressId] = useState(start?.addressId ?? "");
+  const [slot, setSlot] = useState(start?.slot ?? null);
+  const [date, setDate] = useState(start?.slot?.date ?? "");
+  const [notice, setNotice] = useState("");
+  const [changes, setChanges] = useState(null);
+  const [action, setAction] = useState({});
+  const working = useRef(false);
+  const request = useRef({});
+
+  const address = addresses.data?.find(({ id }) => id === addressId) ?? addresses.data?.find(({ isDefault }) => isDefault) ?? addresses.data?.[0];
+  const ready = Boolean(step === 2 && address && slot && cart.canCheckout);
+  // The versions are part of the key, so an edited cart or address is priced again.
+  const wanted = ready ? { addressId: address.id, slotId: slot.id, version: cart.version } : null;
+  const quoteKey = ["private", user.id, "checkout-quote", wanted, address?.version];
+  const quote = useQuery({ queryKey: quoteKey, queryFn: ({ signal }) => privateWrite("/checkout/quote", "POST", wanted, { signal }), enabled: ready, staleTime: 60_000, gcTime: 0 });
+  const shown = action.error ?? (step === 2 && !quote.isFetching ? quote.error : null), helper = shown && stepFor(shown.code);
+
+  function go(next) {
+    setStep(next);
+    setAction({});
+    setChanges(null);
+    window.scrollTo({ top: 0 });
+  }
+  function choose(next) {
+    if (slot && address && next.postalCode !== address.postalCode) {
+      setSlot(null);
+      setDate("");
+      setNotice("The delivery time was cleared, because this address has another PIN code. Choose it again.");
+    }
+    setAddressId(next.id);
+    setAction({});
+  }
+
+  async function prepare() {
+    if (!quote.data || working.current) return;
+    working.current = true;
+    setAction({ pending: true });
+    setChanges(null);
+    const body = { ...wanted, fingerprint: quote.data.fingerprint };
+    // After a lost answer the same request keeps its key, so nothing is reserved twice.
+    if (request.current.text !== JSON.stringify(body)) request.current = { text: JSON.stringify(body), key: newKey() };
+    try {
+      onHeld(await privateWrite("/checkout/sessions", "POST", body, { idempotencyKey: request.current.key }));
+      cart.reload();
+    } catch (error) {
+      if (error.status !== 0 && error.status < 500) request.current = {};
+      if (error.code === "QUOTE_CHANGED" && error.current) {
+        setChanges(quoteChanges(quote.data, error.current));
+        client.setQueryData(quoteKey, error.current);
+        setAction({});
+      } else {
+        setAction({ error });
+        if (error.status === 409 || error.status === 422) cart.reload();
+      }
+    } finally {
+      working.current = false;
+      setAction((state) => ({ ...state, pending: false }));
+    }
+  }
+
+  const summary = quote.data && step === 2 ? <PriceBreakdown pricing={quote.data.pricing} deliveryKnown charge={quote.data.charge} /> : (
+    <>
+      <PriceBreakdown pricing={cart.pricing} undecided={cart.items.some(({ issues }) => issues.length > 0)} />
+      <p className="mt-3 text-xs text-gray-700 dark:text-gray-300">The delivery fee and the final total follow in the review.</p>
+    </>
+  );
+  return (
+    <>
+      <Progress step={step} onStep={go} />
+      <CartNotices />
+      {cart.issues.length > 0 && <p role="alert" className={noteBox}>{cart.issues.map(({ message }) => message).join(" ")} <Link to="/cart" className={again}>Open your cart</Link></p>}
+      {shown && (action.error || helper !== null) && (
+        <p role="alert" className={alertBox}>{shown.message}{" "}
+          {helper === 0 && <button type="button" className={again} onClick={() => go(0)}>Choose another address</button>}
+          {helper === 1 && <button type="button" className={again} onClick={() => { setSlot(null); go(1); }}>Choose another time</button>}
+          {helper === "cart" && <Link to="/cart" className={again}>Open your cart</Link>}
+        </p>
+      )}
+      <Layout id={step} summary={<><OrderItems items={cart.items} /><CouponForm onChange={() => setChanges(null)} />{summary}</>}>
+        {step === 0 ? <AddressStep addresses={addresses} address={address} onChoose={choose} onNext={() => go(1)} />
+          : step === 1 && address ? (
+            <div className="space-y-5">
+              <h2 className="flex items-center gap-2 text-xl font-extrabold"><CalendarClock className="h-5 w-5 text-cta" aria-hidden="true" /> When should we deliver?</h2>
+              <p className="break-words text-sm">To {addressName(address)}, {address.postalCode}</p>
+              {notice && <p role="status" className={noteBox}>{notice}</p>}
+              <SlotPicker postalCode={address.postalCode} date={date} slotId={slot?.id} onDate={(next) => { setDate(next); if (next !== date) setSlot(null); }} onSlot={(next) => { setSlot(next); setNotice(""); }} />
+              <div className="flex flex-wrap gap-3">
+                <button type="button" className="btn-secondary" onClick={() => go(0)}>Back</button>
+                <button type="button" className="btn-primary disabled:opacity-50" disabled={!slot || !cart.canCheckout} onClick={() => go(2)}>Continue to review</button>
+              </div>
+            </div>
+          ) : step === 2 ? <Review quote={helper !== null && quote.error ? { ...quote, error: null, data: undefined } : quote} changes={changes} address={address} busy={Boolean(action.pending) || cart.busy} onBack={go} onConfirm={prepare} />
+            : <p role="status">Loading addresses…</p>}
+      </Layout>
+    </>
+  );
+}
+
+/* ---------- Step 4: a prepared checkout ---------- */
+
+const endings = { EXPIRED: "Your reservation ran out", CANCELLED: "Checkout cancelled", INVALIDATED: "Your reservation ended" };
+
+function Ended({ session, onRestart }) {
+  const paid = session.payment;
+  return (
+    <section className={`${panel} mx-auto max-w-xl space-y-4 text-center`}>
+      <TimerOff className="mx-auto h-10 w-10" aria-hidden="true" />
+      <h2 className="text-2xl font-extrabold">{endings[session.status]}</h2>
+      <p role="status">{session.reason?.message}</p>
+      {paid ? <p className="text-sm">Nothing is reserved any more. A payment had been started: <Link className={again} to={orderPath(paid.orderNumber)}>check its status</Link> before paying again. Your cart is saved.</p>
+        : <p className="text-sm">Nothing is reserved any more, nothing was ordered, and nothing was charged. Your cart is saved.</p>}
+      <div className="flex flex-wrap justify-center gap-3">
+        <button type="button" className="btn-primary" onClick={onRestart}>Review and try again</button>
+        <Link to="/cart" className="btn-secondary">Open your cart</Link>
+      </div>
+    </section>
+  );
+}
 
 export default function CheckoutPage() {
-  const { items, total, clearCart } = useCart();
-  const [step, setStep] = useState(1);
-  const [done, setDone] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const { user } = useAuth();
+  const cart = useCart();
+  const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const [start, setStart] = useState(null);
+  const navigate = useNavigate();
+  // Kept while the answer is unknown, so that pressing again asks for the same order.
+  const placement = useRef({});
+  const [action, setAction] = useState({});
+  const working = useRef(false);
+  const online = useOnlinePayment();
 
-  const baseServings = 1; // standard default for fallback
+  const asked = params.get("session"), id = sessionPattern.test(asked ?? "") ? asked : null;
+  const key = (session) => ["private", user.id, "checkout", session];
+  // Without a session in the address, an open one from another tab or device is found here.
+  const current = useQuery({ queryKey: key("current"), queryFn: ({ signal }) => privateGet("/checkout/sessions/current", { signal }).then(stamped), enabled: !id && !start, staleTime: 0, gcTime: 0, refetchOnWindowFocus: "always" });
+  const named = useQuery({ queryKey: key(id), queryFn: ({ signal }) => privateGet(`/checkout/sessions/${id}`, { signal }).then(stamped), enabled: Boolean(id), staleTime: 0, gcTime: 0, refetchOnWindowFocus: "always", refetchInterval: 60_000 });
+  const found = id ? named : current, session = found.data?.data;
 
-  if (done) {
-    return (
-      <div className="min-h-screen bg-[#FAF9F5] pb-24 relative overflow-hidden flex flex-col justify-between">
-        {/* Soft decorative background gradients */}
-        <div className="absolute top-0 left-1/4 w-[500px] h-[300px] pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(255,107,53,0.06) 0%, transparent 60%)' }} />
-        
-        {/* Light Success Header */}
-        <section className="pt-24 pb-8 px-5 sm:px-6 lg:px-8 relative z-10 text-center">
-          <nav className="flex items-center justify-center text-xs font-semibold text-gray-400 mb-3 space-x-2">
-            <Link className="hover:text-gray-900 transition-colors" to="/">Home</Link>
-            <span>/</span>
-            <span className="text-gray-900 font-bold">Order Success</span>
-          </nav>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-gray-900 tracking-tight leading-tight">
-            Order Confirmed!
-          </h1>
-          <p className="mt-2.5 max-w-xl mx-auto text-sm text-gray-500 font-medium">
-            Sit back and relax, your fresh prepped chef ingredients are arriving soon.
-          </p>
-        </section>
+  // The address names the open checkout from now on. When it ends, the page can say why.
+  const open = !id && current.data?.data?.id;
+  useEffect(() => {
+    if (!open) return;
+    client.setQueryData(["private", user.id, "checkout", open], current.data);
+    setParams({ session: open }, { replace: true });
+  }, [open, client, user.id, current.data, setParams]);
 
-        <div className="flex-grow flex items-center justify-center p-4 pb-20 relative z-10">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 350, damping: 28 }}
-            className="bg-white max-w-md w-full p-8 sm:p-10 text-center rounded-3xl border border-gray-200/80 shadow-[0_8px_30px_rgba(0,0,0,0.02)] relative overflow-hidden"
-          >
-            {/* Soft green backdrop inside success card */}
-            <div className="absolute -inset-10 bg-green-50/40 rounded-full blur-3xl -z-10" />
-            
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
-              className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-600 text-white shadow-lg shadow-green-600/20"
-            >
-              <Check className="h-10 w-10 stroke-[3px]" />
-            </motion.div>
-            
-            <h2 className="mt-6 text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Order Placed!</h2>
-            <p className="mt-3.5 text-[13.5px] text-gray-550 leading-relaxed font-medium">
-              We've received your order. Your fresh prepped vegetables, signature spice mixes, and chilled ingredients are being packed in our eco-insulated containers.
-            </p>
-            
-            <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col gap-3">
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Link to="/track" className="h-12 inline-flex items-center justify-center gap-1.5 w-full bg-gradient-to-r from-[#FF6B35] to-[#FF8C5A] text-white font-black uppercase tracking-wider text-[11px] rounded-2xl shadow-[0_6px_20px_rgba(255,107,53,0.25)] transition-all">
-                  Track Your Order
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Link to="/meal-kits" className="h-12 inline-flex items-center justify-center w-full bg-[#FAFAF8] hover:bg-gray-100 text-gray-700 font-black uppercase tracking-wider text-[10.5px] rounded-2xl border border-gray-200/80 transition-all">
-                  Continue Shopping
-                </Link>
-              </motion.div>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    );
+  function show(next) {
+    client.setQueryData(key(next.id), stamped(next));
+    setParams({ session: next.id }, { replace: true });
   }
-
-  if (items.length === 0) {
-    return (
-      <div className="min-h-screen bg-[#FAF9F5] pb-24 relative overflow-hidden flex flex-col justify-between">
-        {/* Soft decorative background gradients */}
-        <div className="absolute top-0 left-1/4 w-[500px] h-[300px] pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(255,107,53,0.06) 0%, transparent 60%)' }} />
-        
-        {/* Light Empty Header */}
-        <section className="pt-24 pb-8 px-5 sm:px-6 lg:px-8 relative z-10 text-center">
-          <nav className="flex items-center justify-center text-xs font-semibold text-gray-400 mb-3 space-x-2">
-            <Link className="hover:text-gray-900 transition-colors" to="/">Home</Link>
-            <span>/</span>
-            <span className="text-gray-900 font-bold">Checkout</span>
-          </nav>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-gray-900 tracking-tight leading-tight">
-            Checkout
-          </h1>
-          <p className="mt-2.5 max-w-xl mx-auto text-sm text-gray-500 font-medium">
-            Your items and delivery information
-          </p>
-        </section>
-
-        <div className="flex-grow flex flex-col items-center justify-center px-4 py-20 relative z-10">
-          <div className="w-20 h-20 rounded-full bg-orange-50 flex items-center justify-center text-[#FF6B35] mb-6 shadow-inner border border-orange-100/50">
-            <ShoppingBag className="h-10 w-10" />
-          </div>
-          <p className="text-gray-900 text-lg font-black tracking-tight">Your cart is empty.</p>
-          <p className="text-xs text-gray-450 mt-1 font-semibold">Choose from our collection of chef-curated meals first!</p>
-          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="mt-6">
-            <Link to="/meal-kits" className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-gradient-to-r from-[#FF6B35] to-[#FF8C5A] text-white font-black uppercase tracking-wider text-[11px] rounded-2xl shadow-[0_6px_20px_rgba(255,107,53,0.25)] transition-all">
-              Browse Meal Kits
-            </Link>
-          </motion.div>
-        </div>
-      </div>
-    );
+  function leave(from) {
+    setStart(from && { addressId: from.address.id, slot: { id: from.delivery.slotId, date: from.delivery.date } });
+    setAction({});
+    client.removeQueries({ queryKey: key("current") });
+    setParams({}, { replace: true });
+    cart.reload();
   }
+  async function act(kind, work) {
+    if (working.current) return;
+    working.current = true;
+    setAction({ pending: kind });
+    try {
+      await work();
+      setAction({});
+    } catch (error) {
+      setAction({ error });
+      // Whatever went wrong, the API knows the state of the checkout now.
+      if (error.status) void found.refetch();
+    } finally {
+      working.current = false;
+      cart.reload();
+    }
+  }
+  const reload = () => void found.refetch();
 
+  async function placeOrder(held) {
+    if (placement.current.session !== held.id) placement.current = { session: held.id, key: newKey() };
+    try {
+      const body = { checkoutSessionId: held.id, paymentMethod: "cod", fingerprint: held.fingerprint };
+      const order = await privateWrite("/orders", "POST", body, { idempotencyKey: placement.current.key });
+      // The confirmation page reads the order from the API itself.
+      navigate(confirmationPath(order.orderNumber), { replace: true });
+    } catch (error) {
+      if (error.status !== 0 && error.status < 500) placement.current = {};
+      throw error;
+    }
+  }
+  async function payOnline(held) {
+    setAction({});
+    const result = await online.pay({ checkoutSessionId: held.id, fingerprint: held.fingerprint });
+    cart.reload();
+    // The order page reads what the API verified. It never takes the word of the payment window.
+    if (result?.paid) navigate(confirmationPath(result.orderNumber), { replace: true });
+    else reload();
+  }
+  // A reservation or its end replaces the whole page, so it is shown from the top.
+  const stage = session?.status;
+  useEffect(() => { if (stage) window.scrollTo({ top: 0, behavior: "instant" }); }, [stage]);
+
+  if (found.isPending && found.fetchStatus !== "idle") return <Frame><p role="status">Loading your checkout…</p></Frame>;
+  if (id && found.error && !session) return (
+    <Frame>
+      <CatalogueError error={found.error} retry={reload} />
+      <button type="button" className="btn-secondary mt-4" onClick={() => leave(null)}>Start a new checkout</button>
+    </Frame>
+  );
+  if (session?.status === "CONSUMED") return (
+    <Frame><section className={`${panel} mx-auto max-w-xl space-y-4 text-center`}><h2 className="text-2xl font-extrabold">This checkout is finished</h2><p>It became the order <span className="break-all font-semibold">{session.orderNumber}</span>.</p><Link to={`/dashboard/orders/${session.orderNumber}`} className="btn-primary">View order details</Link></section></Frame>
+  );
+  if (session?.status === "HELD") return (
+    <Frame>
+      <Progress step={3} />
+      {action.error && <p role="alert" className={alertBox}>{action.error.message}</p>}
+      {found.error && <p role="alert" className={alertBox}>{found.error.message} <button type="button" className={again} onClick={reload}>Try again</button></p>}
+      <Layout id="held" summary={<PriceBreakdown pricing={session.pricing} deliveryKnown />}>
+        <HeldCheckout session={session} receivedAt={found.data.receivedAt} pending={action.pending} online={online} onReload={reload}
+          onPay={() => payOnline(session)}
+          onOrder={() => act("order", () => placeOrder(session))}
+          onCancel={() => act("cancel", async () => show(await privateWrite(`/checkout/sessions/${session.id}/cancel`, "POST")))} />
+      </Layout>
+    </Frame>
+  );
+  if (session) return <Frame><Ended session={session} onRestart={() => leave(session)} /></Frame>;
   return (
-    <div className="min-h-screen bg-[#FAF9F5] pb-24 relative overflow-hidden">
-      {/* Soft decorative background gradients */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[300px] pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 0%, rgba(255,107,53,0.06) 0%, transparent 60%)' }} />
-      <div className="absolute bottom-0 right-1/4 w-[400px] h-[200px] pointer-events-none" style={{ background: 'radial-gradient(ellipse at 50% 100%, rgba(99,102,241,0.04) 0%, transparent 60%)' }} />
-
-      {/* ── Light-Themed Modern Header ── */}
-      <section className="pt-24 pb-8 px-5 sm:px-6 lg:px-8 relative z-10 text-center">
-        <nav className="flex items-center justify-center text-xs font-semibold text-gray-400 mb-3 space-x-2">
-          <Link className="hover:text-gray-900 transition-colors" to="/">Home</Link>
-          <span>/</span>
-          <span className="text-gray-950 font-bold">Checkout</span>
-        </nav>
-
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-gray-900 tracking-tight leading-tight">
-          Checkout
-        </h1>
-        <p className="mt-2.5 max-w-xl mx-auto text-sm text-gray-500 font-semibold leading-relaxed">
-          Complete your order, get your fresh prepped ingredients, and start cooking in minutes!
-        </p>
-      </section>
-
-      <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8 relative z-10">
-        {/* Style the step indicator with gradient fills and shadow-sm pills */}
-        <div className="flex gap-2.5 bg-white p-2 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.01)] border border-gray-200/80">
-          {["Address", "Payment", "Review"].map((s, i) => {
-            const isCompleted = step > i;
-            const isActive = step === i + 1;
-            return (
-              <div
-                key={s}
-                className={`flex-1 rounded-xl py-3 text-center text-[10.5px] font-black uppercase tracking-wider transition-all duration-300 ${
-                  isCompleted
-                    ? "bg-green-50 text-green-700 border border-green-100"
-                    : isActive
-                    ? "bg-[#FF6B35] text-white shadow-[0_4px_14px_rgba(255,107,53,0.22)] border border-[#FF6B35]"
-                    : "bg-[#FAFAF8] text-gray-400 border border-gray-150/40"
-                }`}
-              >
-                {i + 1}. {s}
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="mt-8 grid gap-8 lg:grid-cols-5 items-start">
-          {/* Framer Motion transitions between steps */}
-          <div className="space-y-6 lg:col-span-3">
-            <AnimatePresence mode="wait">
-              {step === 1 && (
-                <motion.div
-                  key="address-step"
-                  initial={{ opacity: 0, x: -15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 15 }}
-                  transition={{ duration: 0.25 }}
-                  className="bg-white p-6 sm:p-8 rounded-3xl border border-gray-200/80 shadow-[0_8px_30px_rgba(0,0,0,0.02)] relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-green-50/30 rounded-full blur-2xl pointer-events-none" />
-                  
-                  <h2 className="flex items-center gap-2 font-bold text-gray-900 text-lg border-b border-gray-100 pb-4">
-                    <span className="p-1.5 rounded-lg bg-green-50 text-green-600 shrink-0 border border-green-100">
-                      <MapPin className="h-4.5 w-4.5" />
-                    </span>
-                    Delivery Address
-                  </h2>
-                  
-                  <div className="space-y-3.5 mt-5">
-                    <div>
-                      <label className="block text-[9.5px] font-black text-gray-400 uppercase tracking-widest leading-none mb-2">Street Address</label>
-                      <input
-                        className="w-full rounded-xl border border-gray-250/70 bg-[#FAFAF8] px-4 py-3 text-gray-900 placeholder-gray-400 focus:border-[#FF6B35] focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/20 font-semibold text-sm transition-all shadow-sm"
-                        placeholder="Street Address, Apartment, Suite"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[9.5px] font-black text-gray-400 uppercase tracking-widest leading-none mb-2">City & PIN Code</label>
-                      <input
-                        className="w-full rounded-xl border border-gray-250/70 bg-[#FAFAF8] px-4 py-3 text-gray-900 placeholder-gray-400 focus:border-[#FF6B35] focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/20 font-semibold text-sm transition-all shadow-sm"
-                        placeholder="e.g. Pune, 411001"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-8 pt-5 border-t border-gray-100">
-                    <motion.button
-                      whileHover={{ scale: 1.02, y: -1 }}
-                      whileTap={{ scale: 0.98 }}
-                      type="button"
-                      onClick={() => setStep(2)}
-                      className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-gradient-to-r from-[#FF6B35] to-[#FF8C5A] text-white font-black uppercase tracking-wider text-[11px] rounded-2xl shadow-[0_6px_20px_rgba(255,107,53,0.2)] transition-all w-full sm:w-auto"
-                    >
-                      Continue to Payment
-                      <ArrowRight className="h-4 w-4" />
-                    </motion.button>
-                  </div>
-                </motion.div>
-              )}
-
-              {step === 2 && (
-                <motion.div
-                  key="payment-step"
-                  initial={{ opacity: 0, x: -15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 15 }}
-                  transition={{ duration: 0.25 }}
-                  className="bg-white p-6 sm:p-8 rounded-3xl border border-gray-200/80 shadow-[0_8px_30px_rgba(0,0,0,0.02)] relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-orange-50/30 rounded-full blur-2xl pointer-events-none" />
-
-                  <h2 className="flex items-center gap-2 font-bold text-gray-900 text-lg border-b border-gray-100 pb-4">
-                    <span className="p-1.5 rounded-lg bg-orange-50 text-[#FF6B35] shrink-0 border border-orange-100">
-                      <CreditCard className="h-4.5 w-4.5" />
-                    </span>
-                    Select Payment Method
-                  </h2>
-
-                  <div className="mt-5 grid grid-cols-3 gap-3.5">
-                    {["UPI", "Card", "COD"].map((method) => {
-                      const isSelected = paymentMethod === method;
-                      return (
-                        <motion.button
-                          key={method}
-                          whileHover={{ y: -2 }}
-                          whileTap={{ scale: 0.96 }}
-                          type="button"
-                          onClick={() => setPaymentMethod(method)}
-                          className={`rounded-2xl border-2 py-4.5 font-extrabold text-xs uppercase tracking-wider transition-all shadow-sm flex flex-col items-center justify-center gap-1.5 ${
-                            isSelected
-                              ? "border-[#FF6B35] bg-[#FF6B35]/5 text-[#FF6B35]"
-                              : "border-gray-250/70 bg-white hover:border-[#FF6B35]/50 text-gray-600"
-                          }`}
-                        >
-                          <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? "border-[#FF6B35]" : "border-gray-300"}`}>
-                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B35]" />}
-                          </span>
-                          {method}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      type="button"
-                      onClick={() => setStep(1)}
-                      className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-[#FAFAF8] hover:bg-gray-100 text-gray-700 font-black uppercase tracking-wider text-[10.5px] rounded-2xl border border-gray-200/80 transition-all flex-1"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      Back
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      type="button"
-                      onClick={() => setStep(3)}
-                      className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-gradient-to-r from-[#FF6B35] to-[#FF8C5A] text-white font-black uppercase tracking-wider text-[11px] rounded-2xl shadow-[0_6px_20px_rgba(255,107,53,0.2)] transition-all flex-1"
-                    >
-                      Review Order
-                      <ArrowRight className="h-4 w-4" />
-                    </motion.button>
-                  </div>
-                </motion.div>
-              )}
-
-              {step === 3 && (
-                <motion.div
-                  key="review-step"
-                  initial={{ opacity: 0, x: -15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 15 }}
-                  transition={{ duration: 0.25 }}
-                  className="bg-white p-6 sm:p-8 rounded-3xl border border-gray-200/80 shadow-[0_8px_30px_rgba(0,0,0,0.02)] relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-purple-50/30 rounded-full blur-2xl pointer-events-none" />
-
-                  <h2 className="flex items-center gap-2 font-bold text-gray-900 text-lg border-b border-gray-100 pb-4">
-                    <span className="p-1.5 rounded-lg bg-purple-50 text-purple-600 shrink-0 border border-purple-100">
-                      <ShieldCheck className="h-4.5 w-4.5" />
-                    </span>
-                    Order Summary
-                  </h2>
-
-                  <ul className="mt-5 space-y-4">
-                    {items.map((item) => (
-                      <li key={item.kit.id} className="border-b border-gray-100 pb-4 last:border-0 last:pb-0">
-                        <div className="flex justify-between text-sm font-bold text-gray-900 leading-tight">
-                          <span>
-                            {item.kit.name} <span className="text-gray-400 font-semibold text-xs ml-1.5">× {item.quantity}</span>
-                          </span>
-                          <span className="font-extrabold text-gray-800">₹{item.kit.price * item.quantity}</span>
-                        </div>
-                        
-                        {/* Custom Portion scaling details list inside summary */}
-                        <div className="mt-2.5 pl-3 border-l-2 border-orange-200">
-                          <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                            <Sparkles className="h-3 w-3 text-amber-500" /> Prepped Ingredients ({Math.round((item.persons || item.kit.servings || baseServings) * item.quantity)} servings):
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {item.kit.ingredients.map((ing) => (
-                              <span
-                                key={ing.name}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#FAFAF8] border border-gray-150/45 px-2 py-0.5 text-[10px] font-bold text-gray-500"
-                              >
-                                {ing.name}: <strong className="text-[#FF6B35] font-mono font-bold">{Number(((ing.amount / (item.kit.servings || baseServings)) * (item.persons || item.kit.servings || baseServings) * item.quantity).toFixed(1))} {ing.unit}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  
-                  <div className="mt-8 pt-5 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      type="button"
-                      onClick={() => setStep(2)}
-                      className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-[#FAFAF8] hover:bg-gray-100 text-gray-700 font-black uppercase tracking-wider text-[10.5px] rounded-2xl border border-gray-200/80 transition-all flex-1"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      Back
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      type="button"
-                      onClick={() => {
-                        clearCart();
-                        setDone(true);
-                      }}
-                      className="h-11 inline-flex items-center justify-center gap-1.5 px-6 bg-gradient-to-r from-[#FF6B35] to-[#FF8C5A] text-white font-black uppercase tracking-wider text-[11px] rounded-2xl shadow-[0_6px_20px_rgba(255,107,53,0.2)] transition-all flex-1"
-                    >
-                      Place Order — ₹{total + 40}
-                    </motion.button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Sticky Summary Card with Modern Styling */}
-          <div className="lg:col-span-2">
-            <div className="bg-white sticky top-28 overflow-hidden rounded-3xl border border-gray-200/80 shadow-[0_8px_30px_rgba(0,0,0,0.02)]">
-              <div className="h-1.5 bg-gradient-to-r from-green-600 to-[#FF6B35]" />
-              <div className="p-6">
-                <h3 className="font-bold text-gray-900 border-b border-gray-100 pb-3 text-sm flex items-center gap-1.5">
-                  <ShoppingBag className="w-4 h-4 text-[#FF6B35]" /> Your Items
-                </h3>
-                
-                {/* Scrollable Summary List */}
-                <div className="max-h-72 overflow-y-auto mt-3 space-y-3.5 pr-1.5">
-                  {items.map((item) => (
-                    <div key={item.kit.id} className="flex gap-3 pb-3.5 border-b border-gray-50 last:border-0 last:pb-0">
-                      <img
-                        src={item.kit.image}
-                        alt=""
-                        className="h-12 w-12 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-gray-800 text-xs truncate leading-tight">{item.kit.name}</p>
-                        <p className="text-[10px] text-gray-400 font-bold mt-1">Qty: {item.quantity}</p>
-                      </div>
-                      <p className="font-extrabold text-xs text-gray-900 shrink-0">₹{item.kit.price * item.quantity}</p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Subtotal, Delivery, and Checkout Values list */}
-                <div className="mt-5 space-y-2 border-t border-gray-100 pt-4 text-xs font-semibold text-gray-500">
-                  <div className="flex justify-between items-center">
-                    <span>Subtotal</span>
-                    <span className="font-bold text-gray-800">₹{total}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>Delivery</span>
-                    <span className="font-bold text-gray-800">₹40</span>
-                  </div>
-                  
-                  <div className="flex justify-between text-base font-extrabold border-t border-dashed border-gray-150 pt-3 mt-2 text-gray-900">
-                    <span>Total</span>
-                    <span className="text-green-600 font-black">₹{total + 40}</span>
-                  </div>
-                </div>
-
-                {/* Micro Guarantee security banner */}
-                <div className="mt-5 p-2.5 rounded-xl bg-green-50/50 border border-green-100/50 text-[10px] text-green-700/80 font-bold flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-green-600 shrink-0" />
-                  <span>Secure 256-bit Encrypted Checkout</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Frame>
+      {!id && current.error && !start && <p role="alert" className={noteBox}>We could not look for an open checkout. {current.error.message}</p>}
+      {cart.loading ? <p role="status">Loading your cart…</p> : cart.error && !cart.items.length ? <CatalogueError error={cart.error} retry={cart.reload} /> : !cart.items.length ? (
+        <><CartNotices /><div className={`${panel} space-y-4 text-center`}><ShoppingBag className="mx-auto h-9 w-9" aria-hidden="true" /><p>Your cart is empty.</p><Link to="/meal-kits" className="btn-primary">Browse meal kits</Link></div></>
+      ) : <Chooser key={start?.slot.id ?? "new"} start={start} onHeld={show} />}
+    </Frame>
   );
 }

@@ -3,13 +3,20 @@ node_modules
 # Build
 dist
 .cache
+# Emails saved by AUTH_EMAIL_MODE=preview
+.mail
 # Logs
 *.log
 # Env
 .env
-.env*.local
+.env.*
+!.env.example
 # Editor
 .DS_Store
 
 # Vercel
 .vercel
+
+# Browser tests
+test-results
+playwright-report

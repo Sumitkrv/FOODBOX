@@ -4,7 +4,7 @@ import { HelpCircle, ChefHat, Home } from "lucide-react";
 
 export default function NotFoundPage() {
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center bg-white dark:bg-gray-950 px-4 pt-20 overflow-hidden">
+    <div data-dark-mode-top className="relative min-h-screen flex flex-col items-center justify-center bg-white dark:bg-gray-950 px-4 pt-20 overflow-hidden">
       {/* Background flare */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-brand-green/10 blur-3xl" />
 

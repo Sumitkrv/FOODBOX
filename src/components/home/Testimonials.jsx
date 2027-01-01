@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
-import { testimonials } from "@/lib/data";
 
-export default function Testimonials() {
+export default function Testimonials({ testimonials = [] }) {
+  if (!testimonials.length) return null;
   return (
     <section className="bg-brand-cream py-24 dark:bg-deep-forest" id="testimonials">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">

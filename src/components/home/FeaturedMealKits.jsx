@@ -1,12 +1,11 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { mealKits, categories } from '../../lib/data';
+import { CatalogueError, CatalogueSkeletons } from '../ui/CatalogueFeedback';
 import MealKitCard from '../ui/MealKitCard';
 import { stagger, staggerChild, fadeUp, viewport } from '../../lib/animations';
 
-export default function FeaturedMealKits() {
-  const featured = mealKits.slice(0, 4);
+export default function FeaturedMealKits({ featured }) {
 
   return (
     <section className="py-20 lg:py-28 bg-gray-50/50 overflow-hidden">
@@ -21,9 +20,9 @@ export default function FeaturedMealKits() {
         >
           <div>
             <span className="section-label">Our Menu</span>
-            <h2 className="section-title mt-4">Popular Meal Kits</h2>
+            <h2 className="section-title mt-4">Featured Meal Kits</h2>
             <p className="section-subtitle mt-3">
-              Chef-curated recipes made with farm-fresh ingredients.
+              Pre-portioned ingredients for Indian recipes you cook at home.
             </p>
           </div>
           <Link
@@ -36,6 +35,9 @@ export default function FeaturedMealKits() {
         </motion.div>
 
         {/* Product Grid with clean Framer Motion stagger orchestrator */}
+        {featured.pending && <CatalogueSkeletons />}
+        {featured.error && <CatalogueError error={featured.error} retry={featured.reload} />}
+        {featured.data?.length === 0 && <p className="text-sm text-gray-600">Featured meal kits will appear here when published.</p>}
         <motion.div
           variants={stagger(0.07, 0.08)}
           initial="hidden"
@@ -43,15 +45,12 @@ export default function FeaturedMealKits() {
           viewport={viewport('-40px')}
           className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6"
         >
-          {featured.map((kit) => (
+          {featured.data?.map((kit) => (
             <motion.div
               key={kit.id}
               variants={staggerChild}
             >
-              <MealKitCard
-                kit={kit}
-                categoryName={categories.find((c) => c.id === kit.category)?.name || ''}
-              />
+              <MealKitCard kit={kit} />
             </motion.div>
           ))}
         </motion.div>

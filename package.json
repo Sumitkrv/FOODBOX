@@ -3,24 +3,38 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
+    "dev:client": "vite",
+    "dev:server": "npm --prefix server run dev",
+    "dev:all": "concurrently --kill-others --names client,server \"npm:dev:client\" \"npm:dev:server\"",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src"
+    "lint": "eslint src tests server *.config.js",
+    "test": "node --test tests/unit/pricing-nutrition-address.test.js tests/unit/api-client.test.js tests/unit/return-path.test.js tests/unit/catalogue-filters.test.js tests/unit/product-selection.test.js tests/unit/admin-forms.test.js tests/unit/inventory-forms.test.js tests/unit/guest-cart.test.js tests/unit/coupon-forms.test.js tests/unit/delivery.test.js tests/unit/orders.test.js tests/unit/payments.test.js tests/unit/subscriptions.test.js tests/unit/account.test.js tests/unit/delivery-ops.test.js tests/unit/admin-ops.test.js tests/unit/engagement.test.js tests/unit/seo.test.js",
+    "test:server": "npm --prefix server test",
+    "test:e2e": "playwright test",
+    "seed:dev": "npm --prefix server run seed --",
+    "start:server": "npm --prefix server run start:production"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.109.0",
     "framer-motion": "^12.0.0",
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.13.0"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.0",
     "@vitejs/plugin-react": "^5.1.0",
     "autoprefixer": "^10.5.0",
+    "concurrently": "^9.2.5",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.26",

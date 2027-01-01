@@ -1,6 +1,5 @@
 import { motion } from 'framer-motion';
-import { Star, CheckCircle2 } from 'lucide-react';
-import { customerStories } from '../../lib/homepage-data';
+import { Star } from 'lucide-react';
 import { stagger, staggerChild, fadeUp, ease, viewport } from '../../lib/animations';
 
 const avatarColors = [
@@ -10,7 +9,12 @@ const avatarColors = [
   'bg-purple-50 text-purple-600',
 ];
 
-export default function CustomerStories() {
+/**
+ * Renders published customer reviews: { id, name, rating, text }.
+ * Nothing supplies them to the homepage yet, so the section stays hidden (Phase 15).
+ */
+export default function CustomerStories({ stories = [] }) {
+  if (!stories.length) return null;
   return (
     <section className="py-20 lg:py-28 bg-gray-50/50 overflow-hidden">
       <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
@@ -23,9 +27,9 @@ export default function CustomerStories() {
           className="text-center mb-16"
         >
           <span className="section-label">Customer Stories</span>
-          <h2 className="section-title mt-4">Loved By Thousands</h2>
+          <h2 className="section-title mt-4">What Customers Say</h2>
           <p className="section-subtitle mx-auto mt-4">
-            Real stories from real customers who cook with FOODBOX every week.
+            Reviews from customers with a delivered order.
           </p>
         </motion.div>
 
@@ -37,9 +41,9 @@ export default function CustomerStories() {
           viewport={viewport('-40px')}
           className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6"
         >
-          {customerStories.map((story, i) => (
+          {stories.map((story, i) => (
             <motion.div
-              key={story.name}
+              key={story.id}
               variants={staggerChild}
               whileHover={{
                 y: -6,
@@ -72,16 +76,14 @@ export default function CustomerStories() {
                     avatarColors[i % avatarColors.length]
                   } flex items-center justify-center text-sm font-bold shrink-0`}
                 >
-                  {story.avatar}
+                  {story.name.slice(0, 1)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-sm text-gray-900 truncate">
                       {story.name}
                     </span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                   </div>
-                  <span className="text-xs text-gray-500">{story.occupation}</span>
                 </div>
               </div>
             </motion.div>

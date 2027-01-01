@@ -1,0 +1,117 @@
+# Render Blueprint for FOODBOX API (Phase 18 deployment preparation).
+# Review docs/deployment.md before creating services or activating any paid plan.
+# Secrets use `sync: false` so values are entered only in the Render dashboard.
+# autoDeploy is false so production updates follow explicit approval.
+
+services:
+  - type: web
+    name: foodbox-api
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    # Paid always-on plan is recommended for durable background jobs/reconciliation (not provisioned automatically).
+    plan: starter
+    region: singapore
+    autoDeploy: false
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "4000"
+      - key: LOG_LEVEL
+        value: info
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: DELIVERY_TIMEZONE
+        value: Asia/Kolkata
+      # Required secrets & environment-specific origins (set in Render Dashboard)
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Email / SMTP (required in production)
+      - key: AUTH_EMAIL_MODE
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Optional integrations (leave unset until configured and approved)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Tax & commercial checkout (explicitly configured by business owner before opening orders)
+      - key: CHECKOUT_TAX_MODE
+        sync: false
+      - key: CHECKOUT_ITEM_TAX_BPS
+        sync: false
+      - key: CHECKOUT_DELIVERY_TAX_BPS
+        sync: false
+      - key: ORDER_COD_ENABLED
+        value: "false"
+      # Payments (keep false until Razorpay Test Mode checklist passes and owner approves live mode)
+      - key: PAYMENTS_ONLINE_ENABLED
+        value: "false"
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Feature-gated modules (default off until owner confirms policies & readiness)
+      - key: SUBSCRIPTIONS_ENABLED
+        value: "false"
+      - key: SUBSCRIPTIONS_AUTO_BILLING_ENABLED
+        value: "false"
+      - key: ACCOUNT_DATA_EXPORT_ENABLED
+        value: "false"
+      - key: ACCOUNT_CLOSURE_ENABLED
+        value: "false"
+      - key: DELIVERY_TRACKING_ENABLED
+        value: "false"
+      - key: DELIVERY_AGENT_COD_ENABLED
+        value: "false"
+      - key: DELIVERY_PROOF_CODE_ENABLED
+        value: "false"
+      - key: DELIVERY_PROOF_SECRET
+        sync: false
+      - key: MAP_PROVIDER
+        value: disabled
+      - key: ROUTING_PROVIDER
+        value: disabled
+      - key: ADMIN_REPORTS_ENABLED
+        value: "false"
+      - key: NOTIFICATIONS_EMAIL_ENABLED
+        value: "false"
+      - key: NOTIFICATIONS_PUSH_ENABLED
+        value: "false"
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: SUPPORT_ATTACHMENTS_ENABLED
+        value: "false"

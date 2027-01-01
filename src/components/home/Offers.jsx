@@ -1,6 +1,5 @@
-import { offers } from "@/lib/data";
-
-export default function Offers() {
+export default function Offers({ offers = [] }) {
+  if (!offers.length) return null;
   return (
     <section className="py-20 bg-brand-cream dark:bg-deep-forest" id="offers">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">

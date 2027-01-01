@@ -1,40 +1,30 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Star, Truck, Leaf, ShieldCheck, ChevronRight, Flame } from 'lucide-react';
+import { ArrowRight, Star, Truck, Leaf, ShieldCheck, ChevronRight, Flame, Clock } from 'lucide-react';
 import {
   ease,
   fadeUp,
-  fadeIn,
   fadeLeft,
   scaleIn,
-  stagger,
-  staggerChild,
-  viewport,
-  hoverLift,
   hoverLiftSm,
-  hoverScale,
   tapPress,
   floatLoop,
   floatRotateLoop
 } from '../../lib/animations';
+import { availabilityText, priceText } from '@/lib/catalogue';
 
-/* ─── Food images from public dir ───────────────────── */
-const foodImages = [
-  { src: '/paneer-butter-masala.jpg', label: 'Paneer Butter Masala', time: '18 min', cal: '380 kcal' },
-  { src: '/palak-paneer.jpg',         label: 'Palak Paneer',         time: '15 min', cal: '320 kcal' },
-  { src: '/dal-tadka.jpg',            label: 'Dal Tadka',            time: '12 min', cal: '210 kcal' },
-  { src: '/gym-bowl.jpg',             label: 'High-Protein Bowl',    time: '12 min', cal: '340 kcal' },
-];
-
-/* ─── Trust stats ────────────────────────────────────── */
+/* ─── Service facts ──────────────────────────────────── */
 const stats = [
-  { value: '50K+', label: 'Meals Delivered', icon: Truck },
-  { value: '4.8★', label: 'Average Rating',  icon: Star  },
-  { value: '100%', label: 'Fresh Ingredients',icon: Leaf },
+  { value: 'Pre-portioned', label: 'Measured for your servings', icon: Leaf },
+  { value: 'Delivery slots', label: 'Shown for your PIN code', icon: Truck },
 ];
 
-export default function Hero() {
+export default function Hero({ kits = [] }) {
   const reduce = useReducedMotion();
+  const foodImages = Array.from({ length: 4 }, (_, index) => kits[index]);
+  const reviewCount = kits.reduce((count, kit) => count + kit.rating.count, 0);
+  const average = reviewCount ? kits.reduce((sum, kit) => sum + (kit.rating.average ?? 0) * kit.rating.count, 0) / reviewCount : null;
+  const heroStats = average === null ? stats : [...stats, { value: `${average.toFixed(1)}★`, label: "Featured kit rating", icon: Star }];
 
   return (
     <section className="relative min-h-screen flex flex-col justify-center pt-24 pb-16 overflow-hidden bg-[#FAFAF8]">
@@ -116,7 +106,7 @@ export default function Hero() {
                 }}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B35] animate-pulse" />
-                India's #1 Home Cooking Kit
+                Indian Meal Kits for Home Cooking
               </span>
             </motion.div>
 
@@ -140,7 +130,7 @@ export default function Hero() {
                 Home Cooked.
               </span>
               <br />
-              <span className="text-gray-800">In Just 15 Minutes.</span>
+              <span className="text-gray-800">One Kit at a Time.</span>
             </motion.h1>
 
             {/* Sub-copy */}
@@ -150,8 +140,8 @@ export default function Hero() {
               animate="visible"
               className="mt-5 text-[1.05rem] text-gray-500 leading-[1.75] max-w-md"
             >
-              Pre-portioned, farm-fresh ingredients with chef-crafted recipes delivered
-              to your door. No meal planning, no grocery runs — just great food.
+              Pre-portioned ingredients and step-by-step recipes delivered to your
+              door. No meal planning, no grocery runs — just cook.
             </motion.p>
 
             {/* CTA row */}
@@ -185,36 +175,6 @@ export default function Hero() {
               </motion.a>
             </motion.div>
 
-            {/* Social proof micro-row */}
-            <motion.div
-              variants={fadeUp(0.32, 18)}
-              initial="hidden"
-              animate="visible"
-              className="mt-8 flex items-center gap-3 flex-wrap"
-            >
-              {/* Avatar stack */}
-              <div className="flex -space-x-2.5">
-                {['AM', 'PS', 'RK', 'AR'].map((init) => (
-                  <div
-                    key={init}
-                    className="w-8 h-8 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-white ring-1 ring-gray-100"
-                    style={{ background: `hsl(${init.charCodeAt(0) * 7 % 360}, 55%, 52%)` }}
-                  >
-                    {init}
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="flex">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                  ))}
-                </div>
-                <span className="text-sm font-semibold text-gray-800">4.8</span>
-                <span className="text-sm text-gray-400">from 12,000+ happy cooks</span>
-              </div>
-            </motion.div>
-
             {/* Trust bullets */}
             <motion.div
               variants={fadeUp(0.38, 18)}
@@ -223,9 +183,9 @@ export default function Hero() {
               className="mt-7 flex flex-wrap gap-x-5 gap-y-2"
             >
               {[
-                { icon: ShieldCheck, text: 'No commitment required' },
-                { icon: Truck,       text: 'Free delivery on first order' },
-                { icon: Leaf,        text: 'Farm-fresh ingredients' },
+                { icon: ShieldCheck, text: 'No subscription required' },
+                { icon: Truck,       text: 'Choose your delivery slot' },
+                { icon: Leaf,        text: 'Cash on delivery' },
               ].map(({ icon: Icon, text }) => (
                 <span key={text} className="flex items-center gap-1.5 text-[0.8rem] text-gray-500">
                   <Icon className="w-3.5 h-3.5 text-[#FF6B35] shrink-0" />
@@ -249,9 +209,9 @@ export default function Hero() {
 
               {/* Grid of 4 food cards */}
               <div className="grid grid-cols-2 gap-3">
-                {foodImages.map((img, i) => (
+                {foodImages.map((kit, i) => (
                   <motion.div
-                    key={img.label}
+                    key={kit?.id ?? i}
                     variants={scaleIn(0.2 + i * 0.08)}
                     initial="hidden"
                     animate="visible"
@@ -261,30 +221,30 @@ export default function Hero() {
                       i === 0 ? 'row-span-2 aspect-[3/4]' : 'aspect-square'
                     }`}
                   >
-                    <img
-                      src={img.src}
-                      alt={img.label}
+                    {kit?.image && <img
+                      src={kit.image}
+                      alt={kit.name}
                       className="w-full h-full object-cover"
                       loading="eager"
-                      fetchpriority={i === 0 ? 'high' : 'auto'}
-                    />
+                      fetchPriority={i === 0 ? 'high' : 'auto'}
+                    />}
                     {/* Gradient overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
                     {/* Label + meta */}
-                    <div className="absolute bottom-0 left-0 right-0 p-3">
+                    {kit && <div className="absolute bottom-0 left-0 right-0 p-3">
                       <p className="text-white text-[11px] font-bold leading-tight line-clamp-1">
-                        {img.label}
+                        {kit.name}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-white/70 text-[10px]">{img.time}</span>
+                        <span className="text-white/70 text-[10px]">{kit.cookTimeMinutes} min</span>
                         <span className="w-0.5 h-0.5 rounded-full bg-white/40" />
-                        <span className="text-white/70 text-[10px]">{img.cal}</span>
+                        <span className="text-white/70 text-[10px]">{kit.available ? priceText(kit.offer.priceMinor) : availabilityText(kit.availability)}</span>
                       </div>
-                    </div>
+                    </div>}
 
                     {/* Spice badge on first card */}
-                    {i === 0 && (
+                    {i === 0 && kit && (
                       <div
                         className="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold"
                         style={{
@@ -294,7 +254,7 @@ export default function Hero() {
                         }}
                       >
                         <Flame className="w-3 h-3" />
-                        Chef's Pick
+                        Featured
                       </div>
                     )}
                   </motion.div>
@@ -318,12 +278,12 @@ export default function Hero() {
                   <Truck className="w-4 h-4 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-[11px] text-gray-400 leading-none">Delivery in</p>
-                  <p className="text-sm font-bold text-gray-900 mt-0.5">Under 60 min</p>
+                  <p className="text-[11px] text-gray-400 leading-none">Delivery</p>
+                  <p className="text-sm font-bold text-gray-900 mt-0.5">Pick your slot</p>
                 </div>
               </motion.div>
 
-              {/* Rating card — bottom left */}
+              {/* Cook time card — bottom left */}
               <motion.div
                 variants={scaleIn(0.65)}
                 initial="hidden"
@@ -334,26 +294,11 @@ export default function Hero() {
                   backdropFilter: 'blur(14px)',
                 }}
               >
-                <div className="text-2xl leading-none">⭐</div>
+                <Clock className="w-5 h-5 text-[#FF6B35]" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-extrabold text-gray-900 leading-none">4.8 / 5.0</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">50,000+ meals delivered</p>
+                  <p className="text-sm font-extrabold text-gray-900 leading-none">Cook times listed</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">On every kit</p>
                 </div>
-              </motion.div>
-
-              {/* Meals counter card — mid-right */}
-              <motion.div
-                variants={scaleIn(0.72)}
-                initial="hidden"
-                animate={reduce ? "visible" : floatRotateLoop(6, 3, 4.6, 0.4)}
-                className="absolute top-1/2 -translate-y-1/2 -right-4 md:-right-10 flex flex-col items-center gap-1 px-3.5 py-3 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.10)] border border-white/80"
-                style={{
-                  background: 'rgba(255,107,53,0.96)',
-                  backdropFilter: 'blur(14px)',
-                }}
-              >
-                <p className="text-white text-lg font-extrabold leading-none">50K+</p>
-                <p className="text-white/80 text-[10px] font-medium text-center leading-tight">Meals<br/>Delivered</p>
               </motion.div>
 
               {/* Ambient blur orbs */}
@@ -384,7 +329,7 @@ export default function Hero() {
             className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-6 sm:gap-0 px-8 py-6 rounded-2xl border border-gray-100"
             style={{ background: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(12px)' }}
           >
-            {stats.map(({ value, label, icon: Icon }, i) => (
+            {heroStats.map(({ value, label, icon: Icon }, i) => (
               <div key={label} className="flex items-center gap-3">
                 {/* Divider */}
                 {i > 0 && (
@@ -408,7 +353,7 @@ export default function Hero() {
               to="/meal-kits"
               className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#FF6B35] hover:underline underline-offset-4 transition"
             >
-              See this week's menu
+              See the menu
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

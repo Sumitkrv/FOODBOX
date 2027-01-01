@@ -10,11 +10,11 @@ export default function TermsPage() {
     },
     {
       title: "2. Ordering & Payment",
-      content: "FOODBOX allows you to order meal kits directly from our site. Payment is required at the time of purchase. You can manage your active orders from your customer dashboard.",
+      content: "FOODBOX allows you to order meal kits directly from our site. For cash-on-delivery orders, payment is due when your meal kit arrives. You can view your orders in your customer dashboard.",
     },
     {
       title: "3. Delivery & Ingredient Safety",
-      content: "We source our ingredients daily to guarantee maximum freshness. Upon delivery, you are responsible for checking the integrity of the packaging and immediately refrigerating the perishable ingredients. FOODBOX is not liable for spoilage due to delayed storage after delivery.",
+      content: "Upon delivery, you are responsible for checking the integrity of the packaging and immediately refrigerating the perishable ingredients. FOODBOX is not liable for spoilage due to delayed storage after delivery.",
     },
     {
       title: "4. Refunds & Cancellations",
@@ -43,7 +43,7 @@ export default function TermsPage() {
             </div>
             <div>
               <p className="text-xs font-semibold text-brand-orange uppercase tracking-wider">Last Updated</p>
-              <h2 className="text-sm font-bold text-gray-900 dark:text-white">May 2026</h2>
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white">December 2026</h2>
             </div>
           </div>
 
@@ -66,7 +66,7 @@ export default function TermsPage() {
             <div>
               <h4 className="font-bold text-gray-900 dark:text-white">Need help understanding our terms?</h4>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                If you have questions regarding our delivery zones, custom allergies, or plans, feel free to reach out to legal@foodbox.in.
+                If you have questions regarding our delivery zones, custom allergies, or plans, see the contact page.
               </p>
             </div>
           </div>
