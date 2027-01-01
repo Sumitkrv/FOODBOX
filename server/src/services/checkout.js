@@ -427,7 +427,16 @@ export async function placeOrder(user, { checkoutSessionId: sessionId, paymentMe
     }
     return { created: true, order: receipt(order, "pending_collection"), reservation: checkout.inventoryReservation };
   });
-  const result = await retryDuplicate(attempt);
+  let result;
+  try {
+    result = await retryDuplicate(attempt);
+  } catch (error) {
+    if (error.code !== "RESERVATION_EXPIRED") throw error;
+    await reconcileCheckout(sessionId, config, byService(user));
+    const existing = await placedOrder({ user, checkoutSession: sessionId });
+    if (existing) return existing;
+    throw new AppError(409, "CHECKOUT_ENDED", `${checkoutEndings.TIME_RAN_OUT} Start the checkout again.`);
+  }
   if (result.created) await stockChanged(await ingredientsOfReservation(result.reservation));
   return { created: result.created, order: result.order };
 }

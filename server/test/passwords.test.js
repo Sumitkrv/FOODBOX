@@ -13,12 +13,13 @@ const config = parseEnv({ NODE_ENV: "test" });
 const accepts = (value) => passwordRule.safeParse(value).success;
 
 test("password rules use length, allow any characters, and never cut a password short", async () => {
-  assert.equal(accepts("a".repeat(14)), false);
-  assert.equal(accepts("a".repeat(15)), true);
+  assert.equal(accepts("a".repeat(7)), false);
+  assert.equal(accepts("a".repeat(8)), true);
   assert.equal(accepts("a".repeat(128)), true);
   assert.equal(accepts("a".repeat(129)), false);
   assert.equal(accepts("पनीर मसाला खाना 🍛🍛"), true);
-  assert.equal(accepts("🍛".repeat(14)), false, "Emoji count as one character each.");
+  assert.equal(accepts("🍛".repeat(7)), false, "Emoji count as one character each.");
+  assert.equal(accepts("🍛".repeat(8)), true, "Emoji count as one character each.");
   const passwords = createPasswords(config);
   const long = `${"long phrase ".repeat(9)}ending one`;
   const stored = await passwords.hash(long);

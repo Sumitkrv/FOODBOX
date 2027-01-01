@@ -138,6 +138,37 @@ test("placing an order happens once or not at all", needsMongo, async (t) => {
     }
   });
 
+  await t.test("a reservation that expires after checkout validation ends the checkout as one unit", async () => {
+    await asha.client.send("DELETE", "/cart", { version: (await asha.cart()).version });
+    await asha.add();
+    const slot = await shop.slot({ inHours: 48 }), checkout = await shop.held(asha, slot);
+    const record = await models.CheckoutSession.findById(checkout.id).lean(), expiresAt = new Date(Date.now() + 60_000);
+    await Promise.all([
+      models.CheckoutSession.collection.updateOne({ _id: record._id }, { $set: { expiresAt } }),
+      models.InventoryReservation.collection.updateOne({ _id: record.inventoryReservation }, { $set: { expiresAt } }),
+      models.SlotReservation.collection.updateOne({ _id: record.slotReservation }, { $set: { expiresAt } }),
+    ]);
+
+    const findZone = models.DeliveryZone.findById;
+    t.mock.timers.enable({ apis: ["Date"], now: new Date() });
+    const advancePastExpiry = t.mock.method(models.DeliveryZone, "findById", function (...args) {
+      t.mock.timers.setTime(+expiresAt + 1);
+      return findZone.apply(this, args);
+    });
+    let placed;
+    try {
+      placed = await asha.steps.order(checkout.id);
+    } finally {
+      advancePastExpiry.mock.restore();
+      t.mock.timers.reset();
+    }
+
+    failed(placed, 409, "CHECKOUT_ENDED");
+    const after = await state(checkout.id, slot);
+    assert.deepEqual([after.checkout, after.reservation, after.places, after.orders, after.lines], ["EXPIRED", "EXPIRED", [0, 0], 0, 1]);
+    await shop.consistent();
+  });
+
   await t.test("cash on delivery can be switched off, and a price from the browser is never read", async () => {
     await asha.add();
     const slot = await shop.slot({ inHours: 48 }), checkout = await shop.held(asha, slot);

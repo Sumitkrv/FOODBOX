@@ -238,3 +238,9 @@
 | ISSUE-88 | Low | Cash recorded by mistake cannot be corrected | Collections are permanent | Record the returned money as a refund. A correction action can follow if staff need it | Accepted | 14 |
 | ISSUE-89 | Medium | No refund or cancellation policy is published for paid orders, and nothing sends an email about a payment or refund | Business input, and messages belong to Phase 15 | Publish the policy before taking money | Open, blocks release | 18 |
 
+## Issue found during later verification
+
+| ID | Severity | Issue and how to reproduce it | Cause and files | Solution | Status | Phase |
+| --- | --- | --- | --- | --- | --- | --- |
+| ISSUE-90 | Medium | A checkout could return `RESERVATION_EXPIRED` when its hold expired during order placement, instead of ending the checkout as one timeout | `server/src/services/checkout.js` returned the reservation error after `commitReservation` rejected the expired hold | End the checkout and return `CHECKOUT_ENDED` | Fixed, order integration race test | 8 |
+
